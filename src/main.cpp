@@ -101,7 +101,7 @@ extern "C" __declspec(dllexport) void __stdcall Initialize()
     }
 
     auto& trampoline = SKSE::GetTrampoline();
-    trampoline.create(1 << 11);
+    trampoline.create(1 << 12);
 
     Settings::Load();
 

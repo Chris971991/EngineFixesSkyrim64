@@ -36,6 +36,7 @@ set(headers ${headers}
 	src/fixes/save_screenshots.h
 	src/fixes/saved_havok_data_load_init.h
 	src/fixes/shadowscenenode_nullptr_crash.h
+	src/fixes/smithing_menu_stale_entry.h
 	src/fixes/texture_load_crash.h
 	src/fixes/torch_landscape.h
 	src/fixes/tree_reflections.h

@@ -32,6 +32,7 @@
 #include "removed_spellbook.h"
 #include "saved_havok_data_load_init.h"
 #include "shadowscenenode_nullptr_crash.h"
+#include "smithing_menu_stale_entry.h"
 #include "stuck_mouse_buttons.h"
 #include "texture_load_crash.h"
 #include "torch_landscape.h"
@@ -137,6 +138,9 @@ namespace Fixes
 
         if (Settings::Fixes::bShadowSceneNodeNullPtrCrash.GetValue())
             ShadowSceneNodeNullPtrCrash::Install();
+
+        if (Settings::Fixes::bSmithingMenuStaleEntry.GetValue())
+            SmithingMenuStaleEntry::Install();
 
         if (Settings::Fixes::bTextureLoadCrash.GetValue())
             TextureLoadCrash::Install();
