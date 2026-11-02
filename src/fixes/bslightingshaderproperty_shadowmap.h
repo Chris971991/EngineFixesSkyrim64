@@ -12,11 +12,17 @@ namespace BSLightingShaderPropertyShadowMap
                 mov(rcx, rsi);                       // BSLightingShaderProperty*
                 mov(rdx, qword[rsp + 0xE8 + 0x10]);  // BSGeometry*
                 mov(r8, a_function);
-                push(rbx);
-                sub(rsp, 0x20);
+                // The x64 ABI requires RSP to be 16-byte aligned at the call. "push rbx; sub rsp, 0x20"
+                // left it 8 bytes off, which breaks any callee that stores SSE state on the stack
+                // (RtlCaptureContext's fxsave, aligned spills): a #GP that surfaced as a read of
+                // 0xFFFFFFFFFFFFFFFF in the debug allocator's free path. Align explicitly instead.
+                push(rbp);
+                mov(rbp, rsp);
+                and_(rsp, ~0xFu);  // = and rsp, -16 (imm sign-extended)
+                sub(rsp, 0x20);  // shadow space
                 call(r8);
-                add(rsp, 0x20);
-                pop(rbx);
+                mov(rsp, rbp);
+                pop(rbp);
                 mov(r15, rax);
                 jmp(ptr[rip]);
                 dq(a_target + VAR_NUM(0x7EB, 0x802));
