@@ -1,0 +1,67 @@
+diff --git a/src/tbbmalloc/frontend.cpp b/src/tbbmalloc/frontend.cpp
+index f05aff2..5522165 100644
+--- a/src/tbbmalloc/frontend.cpp
++++ b/src/tbbmalloc/frontend.cpp
+@@ -1373,8 +1373,35 @@ void Block::restoreBumpPtr()
+     isFull = false;
+ }
+ 
++/********* Dovakarn: a damaged free list is reported and dropped, never followed *********/
++// Freed memory that is written to, or freed twice, corrupts the list of free objects kept inside it. The stock allocator then crashes at
++// some later, unrelated allocation. The links of a slab always point into that slab, so a link that does not is damage: the damaged
++// object is never handed out again, the rest of that list is left unused, and the host is told what was found.
++typedef void (*DovHeapDamageFn)(int kind, void *object, void *value, size_t objectSize);
++enum { DOV_DAMAGED_LINK = 0, DOV_DAMAGED_REMOTE_LINK = 1, DOV_FREED_TWICE = 2 };
++extern "C" { std::atomic<DovHeapDamageFn> dovHeapDamage{nullptr}; }
++
++static inline bool dovBadLink(const void *slab, const void *link)
++{
++    const uintptr_t offset = (uintptr_t)link - (uintptr_t)slab;
++    return offset < sizeof(Block) || offset >= slabSize || (offset & (sizeof(void*) - 1));
++}
++
++#if defined(_MSC_VER)
++__declspec(noinline)
++#endif
++static void dovReport(int kind, void *object, void *value, size_t objectSize)
++{
++    if (DovHeapDamageFn fn = dovHeapDamage.load(std::memory_order_acquire))
++        fn(kind, object, value, objectSize);
++}
++
+ void Block::freeOwnObject(void *object)
+ {
++    if (freeList && findObjectToFree(object) == freeList) { // freed twice in a row: the second one is ignored
++        dovReport(DOV_FREED_TWICE, object, nullptr, objectSize);
++        return;
++    }
+     tlsPtr.load(std::memory_order_relaxed)->markUsed();
+     allocatedCount--;
+     MALLOC_ASSERT( allocatedCount < (slabSize-sizeof(Block))/objectSize, ASSERT_TEXT );
+@@ -1478,6 +1505,10 @@ void Block::privatizePublicFreeList( bool reset )
+         allocatedCount--;
+         FreeObject *temp = localPublicFreeList;
+         while( isSolidPtr(temp->next) ){ // the list will end with either nullptr or UNUSABLE
++            if (dovBadLink(this, temp->next)) { // what hung after it stays counted as allocated, so this slab is never reset
++                dovReport(DOV_DAMAGED_REMOTE_LINK, temp, temp->next, objectSize);
++                break;
++            }
+             temp = temp->next;
+             allocatedCount--;
+             MALLOC_ASSERT( allocatedCount < (slabSize-sizeof(Block))/objectSize, ASSERT_TEXT );
+@@ -2113,7 +2144,14 @@ FreeObject *Block::allocateFromFreeList()
+     result = freeList;
+     MALLOC_ASSERT( result, ASSERT_TEXT );
+ 
+-    freeList = result->next;
++    FreeObject *following = result->next;
++    if (following && dovBadLink(this, following)) { // counted as allocated and never handed out: something still writes to it
++        dovReport(DOV_DAMAGED_LINK, result, following, objectSize);
++        freeList = nullptr;
++        allocatedCount++;
++        return nullptr;
++    }
++    freeList = following;
+     MALLOC_ASSERT( allocatedCount < (slabSize-sizeof(Block))/objectSize, ASSERT_TEXT );
+     allocatedCount++;
+     STAT_increment(getThreadId(), getIndex(objectSize), allocFreeListUsed);

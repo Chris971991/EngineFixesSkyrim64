@@ -9,6 +9,7 @@ vcpkg_from_github(
     HEAD_REF master
     PATCHES
         "export-safer-funcs.diff"
+        "dovakarn-heap-guard.diff" # Dovakarn: a damaged free list is logged and dropped instead of crashing the game
 )
 
 vcpkg_check_features(

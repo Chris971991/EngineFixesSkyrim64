@@ -10,3 +10,12 @@ function through its trampoline directly instead of SafetyHook's lock-taking `ca
 3. `cmake --preset dovakarn-vs18-release-ae` then `cmake --build --preset dovakarn-release-ae`
    (`CMakeUserPresets.json`: the official AE release preset on the VS 18 generator, with `COPY_BUILD` off).
 4. Output: `buildae/dovakarn/Release/EngineFixes.dll` (+ `.pdb`), for Skyrim 1.6.1170.
+
+## The heap guard (13/12/2026)
+
+`cmake/ports/tbb/dovakarn-heap-guard.diff` patches the allocator this DLL gives the game. Memory written to after it was freed, or
+freed twice, damages the allocator's list of free blocks; the stock one then crashes at a later, unrelated allocation. Ours checks each
+link (it must point into its own 16 KB slab), leaves the damaged block out, carries on, and writes one `heap damage` line to
+`EngineFixes.log`: the block's size, what it holds now and who was allocating or freeing. Those lines are what names the writer, so read
+them. `test\run.cmd` damages memory on purpose and proves it; the unpatched allocator crashes on the same test. Cost: under 1 ns a
+malloc and free pair.
