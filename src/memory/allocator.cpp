@@ -7,6 +7,11 @@
 using HeapDamageFn = void (*)(int a_kind, void* a_object, void* a_value, std::size_t a_objectSize);
 extern "C" std::atomic<HeapDamageFn> dovHeapDamage;
 
+// The Dovakarn client (SkyrimPlatform, PlayerCrashGuards.cpp) puts its own log's writer here, so a line also reaches the log that crash
+// reports carry. Called inside the allocator: it must not allocate or free the game's memory.
+static std::atomic<void (*)(const char* a_line)> g_heapDamageSink{ nullptr };
+extern "C" __declspec(dllexport) void DovakarnHeapDamageSink(void (*a_sink)(const char* a_line)) { g_heapDamageSink.store(a_sink, std::memory_order_release); }
+
 namespace Memory::Allocator
 {
     static std::string StackText()
@@ -39,8 +44,11 @@ namespace Memory::Allocator
         const auto* words = static_cast<const std::uint64_t*>(a_object);
         for (std::size_t i = 0; i < std::min<std::size_t>(a_objectSize, 64) / sizeof(std::uint64_t); ++i)
             held += fmt::format(" {:016X}", words[i]);
-        logger::error("heap damage: a block of {} bytes at {} was {} (link {}); the game carries on without it. Holds:{} | Found by:{}", a_objectSize, a_object, what, a_value, held, StackText());
+        const auto line = fmt::format("heap damage: a block of {} bytes at {} was {} (link {}); the game carries on without it. Holds:{} | Found by:{}", a_objectSize, a_object, what, a_value, held, StackText());
+        logger::error("{}", line);
         spdlog::default_logger()->flush();
+        if (const auto sink = g_heapDamageSink.load(std::memory_order_acquire))
+            sink(line.c_str());
     }
 
     class CRTAllocator final : public IAllocator

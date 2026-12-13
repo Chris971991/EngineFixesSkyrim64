@@ -1,5 +1,5 @@
 diff --git a/src/tbbmalloc/frontend.cpp b/src/tbbmalloc/frontend.cpp
-index f05aff2..5522165 100644
+index f05aff2..25311e4 100644
 --- a/src/tbbmalloc/frontend.cpp
 +++ b/src/tbbmalloc/frontend.cpp
 @@ -1373,8 +1373,35 @@ void Block::restoreBumpPtr()
@@ -56,9 +56,9 @@ index f05aff2..5522165 100644
 -    freeList = result->next;
 +    FreeObject *following = result->next;
 +    if (following && dovBadLink(this, following)) { // counted as allocated and never handed out: something still writes to it
-+        dovReport(DOV_DAMAGED_LINK, result, following, objectSize);
 +        freeList = nullptr;
 +        allocatedCount++;
++        dovReport(DOV_DAMAGED_LINK, result, following, objectSize);
 +        return nullptr;
 +    }
 +    freeList = following;
