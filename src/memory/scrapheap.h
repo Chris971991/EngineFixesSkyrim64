@@ -1,5 +1,9 @@
 #pragma once
 
+#include "last_freer.h"
+
+#include <intrin.h>
+
 #include "allocator.h"
 
 namespace Memory::ScrapHeap
@@ -29,6 +33,7 @@ namespace Memory::ScrapHeap
 
         inline void Deallocate(RE::ScrapHeap*, void* a_mem)
         {
+            LastFreer::Note(a_mem, _ReturnAddress());
             Allocator::GetAllocator()->DeallocateAligned(a_mem);
         }
 

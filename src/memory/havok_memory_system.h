@@ -1,5 +1,9 @@
 #pragma once
 
+#include "last_freer.h"
+
+#include <intrin.h>
+
 namespace Memory::HavokMemorySystem
 {
     namespace detail
@@ -17,6 +21,7 @@ namespace Memory::HavokMemorySystem
 
             void BlockFree(void* a_ptr, std::int32_t) override
             {
+                LastFreer::Note(a_ptr, _ReturnAddress());
                 Allocator::GetAllocator()->DeallocateAligned(a_ptr);
             }
 
@@ -29,6 +34,7 @@ namespace Memory::HavokMemorySystem
 
             void BufFree(void* a_ptr, std::int32_t) override
             {
+                LastFreer::Note(a_ptr, _ReturnAddress());
                 Allocator::GetAllocator()->DeallocateAligned(a_ptr);
             }
 
@@ -52,8 +58,10 @@ namespace Memory::HavokMemorySystem
             void BlockFreeBatch(void** a_ptrsIn, std::int32_t a_numPtrs, std::int32_t) override
             {
                 std::span range{ a_ptrsIn, static_cast<std::size_t>(a_numPtrs) };
+                const auto* caller = _ReturnAddress();
                 std::ranges::for_each(range,
                     [&](void* a_elem) {
+                        LastFreer::Note(a_elem, caller);
                         Allocator::GetAllocator()->DeallocateAligned(a_elem);
                     });
             }

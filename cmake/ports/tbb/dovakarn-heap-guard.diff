@@ -1,5 +1,5 @@
 diff --git a/src/tbbmalloc/frontend.cpp b/src/tbbmalloc/frontend.cpp
-index f05aff2..25311e4 100644
+index f05aff2..eb158f5 100644
 --- a/src/tbbmalloc/frontend.cpp
 +++ b/src/tbbmalloc/frontend.cpp
 @@ -1373,8 +1373,35 @@ void Block::restoreBumpPtr()
@@ -38,18 +38,40 @@ index f05aff2..25311e4 100644
      tlsPtr.load(std::memory_order_relaxed)->markUsed();
      allocatedCount--;
      MALLOC_ASSERT( allocatedCount < (slabSize-sizeof(Block))/objectSize, ASSERT_TEXT );
-@@ -1478,6 +1505,10 @@ void Block::privatizePublicFreeList( bool reset )
+@@ -1476,15 +1503,29 @@ void Block::privatizePublicFreeList( bool reset )
+         MALLOC_ASSERT( allocatedCount <= (slabSize-sizeof(Block))/objectSize, ASSERT_TEXT );
+         /* other threads did not change the counter freeing our blocks */
          allocatedCount--;
-         FreeObject *temp = localPublicFreeList;
+-        FreeObject *temp = localPublicFreeList;
++        FreeObject *temp = localPublicFreeList, *before = nullptr;
++        bool damaged = false;
          while( isSolidPtr(temp->next) ){ // the list will end with either nullptr or UNUSABLE
 +            if (dovBadLink(this, temp->next)) { // what hung after it stays counted as allocated, so this slab is never reset
++                // ...and so does the damaged object: something still writes to it, and it keeps its damage for whoever watches it
++                allocatedCount++;
++                damaged = true;
 +                dovReport(DOV_DAMAGED_REMOTE_LINK, temp, temp->next, objectSize);
 +                break;
 +            }
++            before = temp;
              temp = temp->next;
              allocatedCount--;
              MALLOC_ASSERT( allocatedCount < (slabSize-sizeof(Block))/objectSize, ASSERT_TEXT );
-@@ -2113,7 +2144,14 @@ FreeObject *Block::allocateFromFreeList()
+         }
+         /* merge with local freeList */
+-        temp->next = freeList;
+-        freeList = localPublicFreeList;
++        if (!damaged) {
++            temp->next = freeList;
++            freeList = localPublicFreeList;
++        } else if (before) {
++            before->next = freeList;
++            freeList = localPublicFreeList;
++        }
+         STAT_increment(getThreadId(), getIndex(objectSize), allocPrivatized);
+     }
+ }
+@@ -2113,7 +2154,14 @@ FreeObject *Block::allocateFromFreeList()
      result = freeList;
      MALLOC_ASSERT( result, ASSERT_TEXT );
  

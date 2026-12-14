@@ -1,5 +1,9 @@
 #pragma once
 
+#include "last_freer.h"
+
+#include <intrin.h>
+
 namespace Memory::MemoryManager
 {
     namespace detail
@@ -24,6 +28,7 @@ namespace Memory::MemoryManager
             static void Dtor(AutoScrapBuffer* a_self)
             {
                 if (a_self->p_Memory != g_ZeroAddress) {
+                    LastFreer::Note(a_self->p_Memory, _ReturnAddress());
                     Allocator::GetAllocator()->DeallocateAligned(a_self->p_Memory);
                 }
                 a_self->p_Memory = nullptr;
@@ -55,12 +60,15 @@ namespace Memory::MemoryManager
             if (a_oldMem == g_ZeroAddress)
                 return Allocate(a_self, a_newSize, a_alignment, a_alignmentRequired);
 
+            LastFreer::Note(a_oldMem, _ReturnAddress()); // (it may move)
+
             return a_alignmentRequired ? Allocator::GetAllocator()->ReallocateAligned(a_oldMem, a_newSize, a_alignment) : Allocator::GetAllocator()->Reallocate(a_oldMem, a_newSize);
         }
 
         inline void Deallocate(RE::MemoryManager*, void* a_mem, const bool a_alignmentRequired)
         {
             if (a_mem != g_ZeroAddress) {
+                LastFreer::Note(a_mem, _ReturnAddress());
                 if (a_alignmentRequired)
                     Allocator::GetAllocator()->DeallocateAligned(a_mem);
                 else

@@ -1,4 +1,7 @@
 #include "allocator.h"
+#include "last_freer.h"
+
+#include <intrin.h>
 
 #include <tbb/scalable_allocator.h>
 
@@ -12,24 +15,30 @@ extern "C" std::atomic<HeapDamageFn> dovHeapDamage;
 static std::atomic<void (*)(const char* a_line)> g_heapDamageSink{ nullptr };
 extern "C" __declspec(dllexport) void DovakarnHeapDamageSink(void (*a_sink)(const char* a_line)) { g_heapDamageSink.store(a_sink, std::memory_order_release); }
 
+// For the client's own crash guards: the code that last freed the block at this address, 0 when that is not known
+extern "C" __declspec(dllexport) std::uintptr_t DovakarnLastFreer(const void* a_mem) { return Memory::LastFreer::Of(a_mem); }
+
 namespace Memory::Allocator
 {
+    static std::string PlaceText(const void* a_at)
+    {
+        HMODULE module = nullptr;
+        char    path[MAX_PATH]{};
+        if (::GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<const char*>(a_at), &module) &&
+            ::GetModuleFileNameA(module, path, MAX_PATH)) {
+            const std::string_view full(path);
+            return fmt::format("{}+{:X}", full.substr(full.find_last_of('\\') + 1), reinterpret_cast<std::uintptr_t>(a_at) - reinterpret_cast<std::uintptr_t>(module));
+        }
+        return fmt::format("{}", a_at);
+    }
+
     static std::string StackText()
     {
         void*       frames[14]{};
         const auto  count = ::RtlCaptureStackBackTrace(3, 14, frames, nullptr); // past this, OnHeapDamage and the allocator's report
         std::string text;
-        for (std::uint16_t i = 0; i < count; ++i) {
-            HMODULE module = nullptr;
-            char    path[MAX_PATH]{};
-            if (::GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<const char*>(frames[i]), &module) &&
-                ::GetModuleFileNameA(module, path, MAX_PATH)) {
-                const std::string_view full(path);
-                text += fmt::format(" {}+{:X}", full.substr(full.find_last_of('\\') + 1), reinterpret_cast<std::uintptr_t>(frames[i]) - reinterpret_cast<std::uintptr_t>(module));
-            } else {
-                text += fmt::format(" {}", frames[i]);
-            }
-        }
+        for (std::uint16_t i = 0; i < count; ++i)
+            text += " " + PlaceText(frames[i]);
         return text;
     }
 
@@ -44,7 +53,8 @@ namespace Memory::Allocator
         const auto* words = static_cast<const std::uint64_t*>(a_object);
         for (std::size_t i = 0; i < std::min<std::size_t>(a_objectSize, 64) / sizeof(std::uint64_t); ++i)
             held += fmt::format(" {:016X}", words[i]);
-        const auto line = fmt::format("heap damage: a block of {} bytes at {} was {} (link {}); the game carries on without it. Holds:{} | Found by:{}", a_objectSize, a_object, what, a_value, held, StackText());
+        const auto freer = LastFreer::Of(a_object);
+        const auto line = fmt::format("heap damage: a block of {} bytes at {} was {} (link {}); the game carries on without it. Holds:{} | Last freed by: {} | Found by:{}", a_objectSize, a_object, what, a_value, held, freer ? PlaceText(reinterpret_cast<const void*>(freer)) : "not known", StackText());
         logger::error("{}", line);
         spdlog::default_logger()->flush();
         if (const auto sink = g_heapDamageSink.load(std::memory_order_acquire))
@@ -88,6 +98,18 @@ namespace Memory::Allocator
         }
     };
 
+    // The exe's own calls to the C library's free
+    static void ImportedFree(void* a_mem)
+    {
+        LastFreer::Note(a_mem, _ReturnAddress());
+        scalable_free(a_mem);
+    }
+    static void ImportedAlignedFree(void* a_mem)
+    {
+        LastFreer::Note(a_mem, _ReturnAddress());
+        scalable_aligned_free(a_mem);
+    }
+
     class TBBAllocator final : public IAllocator
     {
     public:
@@ -122,10 +144,10 @@ namespace Memory::Allocator
         void ReplaceImports() override
         {
             SKSE::PatchIAT(scalable_calloc, "API-MS-WIN-CRT-HEAP-L1-1-0.DLL", "calloc");
-            SKSE::PatchIAT(scalable_free, "API-MS-WIN-CRT-HEAP-L1-1-0.DLL", "free");
+            SKSE::PatchIAT(ImportedFree, "API-MS-WIN-CRT-HEAP-L1-1-0.DLL", "free");
             SKSE::PatchIAT(scalable_malloc, "API-MS-WIN-CRT-HEAP-L1-1-0.DLL", "malloc");
             SKSE::PatchIAT(scalable_msize, "API-MS-WIN-CRT-HEAP-L1-1-0.DLL", "_msize");
-            SKSE::PatchIAT(scalable_aligned_free, "API-MS-WIN-CRT-HEAP-L1-1-0.DLL", "_aligned_free");
+            SKSE::PatchIAT(ImportedAlignedFree, "API-MS-WIN-CRT-HEAP-L1-1-0.DLL", "_aligned_free");
             SKSE::PatchIAT(scalable_aligned_malloc, "API-MS-WIN-CRT-HEAP-L1-1-0.DLL", "_aligned_malloc");
             logger::info("imports replaced with tbb allocator functions");
         }
