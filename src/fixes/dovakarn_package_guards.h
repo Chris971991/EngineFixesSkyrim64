@@ -4,8 +4,11 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
+// Derived from, word for word the notice on line 1 of Crowd Engine 2.2.5's src/EngineFixes.cpp:
+//   Crowd Engine - Copyright (C) 2026 uniwars - GPL-3.0-or-later (see LICENSE.txt)
+//
 // LICENCE: GPL-3.0-or-later, NOT MIT like the rest of this fork's own code (the full text is COPYING-GPL-3.0.txt).
-// This file is DERIVED FROM Crowd Engine 2.2.5 by uniwars (Nexus 202730, GPL-3.0-or-later as its Nexus page states;
+// This file is DERIVED FROM Crowd Engine 2.2.5 by uniwars (Nexus 202730, GPL-3.0-or-later, as line 1 of its source and its README say;
 // src/EngineFixes.cpp): the crash sites, the 20-entry package accessor table (ids, order, lengths, bytes, branch
 // offsets and targets) and the stub shapes (null and zero paths, a counter per stub) follow it. All credit for finding
 // and fixing these crashes goes to uniwars. What Dovakarn changed: the code is retyped in our own style; every site is
