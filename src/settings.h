@@ -53,6 +53,19 @@ namespace Settings
         static REX::TOML::Bool<> bWeaponBlockScaling("Fixes", "bWeaponBlockScaling", true);
     }
 
+    // Dovakarn's own switches (src/fixes/dovakarn_package_guards.h, src/patches/dovakarn_fast_decompress.cpp)
+    namespace Dovakarn
+    {
+        static REX::TOML::Bool<> bNullPackageAfterInterrupt("Dovakarn", "bNullPackageAfterInterrupt", true);
+        static REX::TOML::Bool<> bStalePackageData("Dovakarn", "bStalePackageData", true);
+        static REX::TOML::Bool<> bNullPathTarget("Dovakarn", "bNullPathTarget", true);
+        static REX::TOML::Bool<> bPackageAccessorGuards("Dovakarn", "bPackageAccessorGuards", true);
+        static REX::TOML::Bool<> bNullMoveController("Dovakarn", "bNullMoveController", true);
+        static REX::TOML::Bool<> bFastInflate("Dovakarn", "bFastInflate", true);
+        static REX::TOML::Bool<> bDecompressStats("Dovakarn", "bDecompressStats", false);
+        static REX::TOML::Bool<> bFastInflateAB("Dovakarn", "bFastInflateAB", false);
+    }
+
     namespace Patches
     {
         static REX::TOML::Bool<> bDisableChargenPrecache("Patches", "bDisableChargenPrecache", false);

@@ -16,6 +16,7 @@ set(headers ${headers}
 	src/fixes/conjuration_enchant_absorbs.h
 	src/fixes/create_armor_node_nullptr_crash.h
 	src/fixes/double_perk_apply.h
+	src/fixes/dovakarn_package_guards.h
 	src/fixes/equip_shout_event_spam.h
 	src/fixes/esl_cell_loading_bug.h
 	src/fixes/facegen_morphdatahead_nullptr_crash.h
@@ -34,6 +35,7 @@ set(headers ${headers}
 	src/fixes/precomputed_paths.h
 	src/fixes/removed_spellbook.h
 	src/fixes/save_screenshots.h
+	src/fixes/stuck_mouse_buttons.h
 	src/fixes/saved_havok_data_load_init.h
 	src/fixes/shadowscenenode_nullptr_crash.h
 	src/fixes/smithing_menu_stale_entry.h
@@ -51,6 +53,8 @@ set(headers ${headers}
 	src/memory/scrapheap.h
 	src/patches/disable_chargen_precache.h
 	src/patches/disable_snow_flag.h
+	src/patches/dovakarn_fast_decompress.h
+	src/patches/dovakarn_inflate_core.h
 	src/patches/enable_achievements.h
 	src/patches/form_caching.h
 	src/patches/ini_setting_collection.h
