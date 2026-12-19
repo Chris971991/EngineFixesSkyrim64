@@ -13,7 +13,7 @@
 >   (aers/EngineFixesSkyrim64#102). Commit authors kept.
 > - `[Dovakarn]` switches in EngineFixes.toml: libdeflate for compressed plugin records and LZ4 1.10 for
 >   archives, with decompression timing (idea from Faster Decompression by Asciim0v; libdeflate by Eric Biggers, MIT;
->   LZ4 by Yann Collet, BSD-2-Clause), and thread caps for the worker pools of CBPC and FSMP (`iCbpcThreads`,
+>   LZ4 by Yann Collet, BSD-2-Clause; their licence texts are in [licenses](licenses)), and thread caps for the worker pools of CBPC and FSMP (`iCbpcThreads`,
 >   `iFsmpThreads`), set before those plugins start, for the exact builds Dovakarn serves only.
 > How to build it: [DOVAKARN-BUILD.md](DOVAKARN-BUILD.md).
 > MIT licensed like the original ([LICENSE](LICENSE), copyright aers). All credit for Engine Fixes goes to aers; please
