@@ -11,7 +11,9 @@
 >   `bStuckMouseButtons`; Dovakarn: only a menu that takes the mouse triggers it, and every held button is released),
 >   the smithing menu crash after tempering (`bSmithingMenuStaleEntry`), and the shadow map patch's misaligned stack
 >   (aers/EngineFixesSkyrim64#102). Commit authors kept.
-> - `[Dovakarn]` switches in EngineFixes.toml: libdeflate for compressed plugin records and LZ4 1.10 for
+> - `[Dovakarn]` switches in EngineFixes.toml: AI package race crash guards (`src/fixes/dovakarn_package_guards.h`,
+>   DERIVED FROM Crowd Engine 2.2.5 by uniwars, GPL-3.0: that file is GPL-3.0, not MIT, and stays out of every served
+>   build until its licence is settled), libdeflate for compressed plugin records and LZ4 1.10 for
 >   archives, with decompression timing (idea from Faster Decompression by Asciim0v; libdeflate by Eric Biggers, MIT;
 >   LZ4 by Yann Collet, BSD-2-Clause; their licence texts are in [licenses](licenses)), and thread caps for the worker pools of CBPC and FSMP (`iCbpcThreads`,
 >   `iFsmpThreads`), set before those plugins start, for the exact builds Dovakarn serves only.

@@ -14,6 +14,7 @@
 #include "conjuration_enchant_absorbs.h"
 #include "create_armor_node_nullptr_crash.h"
 #include "double_perk_apply.h"
+#include "dovakarn_package_guards.h"
 #include "equip_shout_event_spam.h"
 #include "esl_cell_loading_bug.h"
 #include "facegen_morphdatahead_nullptr_crash.h"
@@ -153,5 +154,7 @@ namespace Fixes
 
         if (Settings::Fixes::bWeaponBlockScaling.GetValue())
             WeaponBlockScaling::Install();
+
+        DovakarnPackageGuards::Install();
     }
 }

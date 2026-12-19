@@ -75,6 +75,11 @@ bOverrideHavokMemorySystem = true               # overrides Havok's memory manag
 bReplaceImports = true                          # replace imported CRT memory functions with selected allocator
 
 [Dovakarn]
+bNullPackageAfterInterrupt = true               # crash guard: a null package after a dialogue or combat interrupt ends reads as "none" (1.6.1170)
+bStalePackageData = true                        # crash guard: package data already freed by another actor's AI job is not called or destroyed again (1.6.1170)
+bNullPathTarget = true                          # crash guard: a package target that vanishes during an actor's path check takes the game's own "no" path (1.6.1170)
+bPackageAccessorGuards = true                   # crash guard: 20 package accessors answer "none" for a null package instead of crashing (1.6.1170)
+bNullMoveController = true                      # crash guard: an actor being torn down no longer crashes its movement controller (1.6.1170)
 bFastInflate = false                            # compressed plugin records are decompressed with libdeflate; anything it cannot finish goes to the game's zlib (1.6.1170)
 bFastLZ4 = false                                # archives (BSA) decode with LZ4 1.10 instead of the game's LZ4 (contexts made while on stay LZ4 1.10's) (1.6.1170)
 bDecompressStats = false                        # logs each loading screen's time and the time spent decompressing records and archives

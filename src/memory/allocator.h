@@ -24,4 +24,7 @@ namespace Memory::Allocator
 
     void        SetAllocator(AllocatorKind a_kind);
     IAllocator* GetAllocator();
+
+    // Dovakarn: a line for the Dovakarn client's own log too, when the client has given its writer (DovakarnHeapDamageSink)
+    void ToClientLog(const char* a_line);
 }
