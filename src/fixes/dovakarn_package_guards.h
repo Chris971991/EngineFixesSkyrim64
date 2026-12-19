@@ -2,14 +2,18 @@
 
 // Dovakarn: guards against AI package races that crash the game when many actors run AI at once.
 //
-// LICENCE: GPL-3.0, NOT MIT like the rest of this fork. This file is DERIVED FROM Crowd Engine 2.2.5 by uniwars
-// (Nexus 202730, GPL-3.0, src/EngineFixes.cpp). Its source was read while this was written: the crash sites, the
-// 20-entry package accessor table (ids, order, lengths, bytes, branch offsets and targets) and the stub shapes (null
-// and zero paths, a counter per stub) follow it. The code was retyped in our own style and every site rechecked against
-// SkyrimSE.exe 1.6.1170 (local-tools/rea-findings/eng-ef-2026-12-19.md in the Dovakarn workspace), but it is a
-// derivative work, and all credit for finding and fixing these crashes goes to uniwars. It is kept out of every served
-// Dovakarn build (parked on branch dovakarn/package-guards) until Chris decides between: publishing it under GPL-3.0
-// with its source, the author's permission, or a clean-room rewrite by someone who has not read Crowd Engine's source.
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// LICENCE: GPL-3.0-or-later, NOT MIT like the rest of this fork's own code (the full text is COPYING-GPL-3.0.txt).
+// This file is DERIVED FROM Crowd Engine 2.2.5 by uniwars (Nexus 202730, GPL-3.0-or-later as its Nexus page states;
+// src/EngineFixes.cpp): the crash sites, the 20-entry package accessor table (ids, order, lengths, bytes, branch
+// offsets and targets) and the stub shapes (null and zero paths, a counter per stub) follow it. All credit for finding
+// and fixing these crashes goes to uniwars. What Dovakarn changed: the code is retyped in our own style; every site is
+// rechecked against SkyrimSE.exe 1.6.1170 and byte-checked again at install (a difference skips that site and logs it);
+// the "is this a live object" test uses the game's .rdata range instead of the whole image; each guard counts its
+// catches and Report() logs them to EngineFixes.log and the Dovakarn client's log; every guard has its own switch.
+// A build of Engine Fixes that includes this file is distributed under GPL-3.0-or-later as a whole, with its source
+// published (see README.md); aers' Engine Fixes code in it stays MIT.
 //
 // What happens: high-process actors run their AI on job threads in parallel, and one actor's AI can change another
 // actor's package (a crime alarm hands every witness an alarm package, combat start, dialogue interrupts). The game

@@ -53,7 +53,7 @@ namespace Settings
         static REX::TOML::Bool<> bWeaponBlockScaling("Fixes", "bWeaponBlockScaling", true);
     }
 
-    // Dovakarn's own switches (src/fixes/dovakarn_package_guards.h, src/patches/dovakarn_fast_decompress.cpp)
+    // Dovakarn's own switches (src/fixes/dovakarn_package_guards.h, src/patches/dovakarn_fast_decompress.cpp, src/patches/dovakarn_pool_caps.cpp)
     namespace Dovakarn
     {
         static REX::TOML::Bool<> bNullPackageAfterInterrupt("Dovakarn", "bNullPackageAfterInterrupt", true);
