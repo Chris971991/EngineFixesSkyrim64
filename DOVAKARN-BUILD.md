@@ -24,3 +24,21 @@ Since 14/12/2026 the line also says who freed the block last (`src/memory/last_f
 memory): usually the destructor of the kind of object whose old pointer is still in use. Exported as `DovakarnLastFreer(address)` for the
 client's crash guards. A damaged block that another thread freed now stays out of use too, so the client can watch it. `test\run.cmd time`
 measures the cost: nothing measurable on blocks used over and over, about 10 ns a free (within the noise) over 400 MB of scattered ones.
+
+## Round 2 (19/12/2026, branch `dovakarn/fixes2`)
+
+- Three fixes from the Engine Fixes Unofficial Patch for 1.6.1170 (JamesB0ndage, MIT), cherry-picked with their authors:
+  stuck mouse buttons (upstream PR #87, with our change: only a menu that takes the mouse triggers it, every held button
+  is released), the smithing menu's freed entry after tempering (`bSmithingMenuStaleEntry`), the shadow map stub's
+  stack alignment.
+- `src/fixes/dovakarn_package_guards.h`: AI package race crash guards, `[Dovakarn]` switches in EngineFixes.toml. The
+  crash sites were found by Crowd Engine 2.2.5 (uniwars, GPL-3.0); this is our own code, not theirs. Byte-checked;
+  catches are logged every 30 s (EngineFixes.log and, through `DovakarnHeapDamageSink`, the Dovakarn client's log).
+- `src/patches/dovakarn_fast_decompress.cpp`: compressed plugin records inflate with libdeflate (vcpkg `libdeflate`,
+  decompression + zlib only); `bDecompressStats` logs every loading screen's decompression time. `test\inflate.cmd
+  <plugins>` runs the same code over every compressed record of real plugins (sizes, untouched streams on refusal,
+  speed); with `ZLIB127` set to zlib 1.2.7's source it times the game's own zlib version on the same records.
+- A fresh build folder makes vcpkg resolve the 2024 baseline's port versions from git and build boost from source (45+
+  minutes). Copying another fork worktree's `buildae\dovakarn\vcpkg_installed` with the same `cmake/ports` and
+  configuring with `-DVCPKG_MANIFEST_INSTALL=OFF` skips that (libdeflate then built once from its v1.25 source with
+  `/MT`, its CMake files in `share\libdeflate`).

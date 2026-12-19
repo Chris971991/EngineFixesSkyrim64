@@ -74,6 +74,16 @@ bOverrideRenderPassCache = true                 # overrides Skyrim's render pass
 bOverrideHavokMemorySystem = true               # overrides Havok's memory manager with direct malloc/free calls
 bReplaceImports = true                          # replace imported CRT memory functions with selected allocator
 
+[Dovakarn]
+bNullPackageAfterInterrupt = true               # crash guard: a null package after a dialogue or combat interrupt ends reads as "none" (1.6.1170)
+bStalePackageData = true                        # crash guard: package data already freed by another actor's AI job is not called or destroyed again (1.6.1170)
+bNullPathTarget = true                          # crash guard: a package target that vanishes during an actor's path check takes the game's own "no" path (1.6.1170)
+bPackageAccessorGuards = true                   # crash guard: 20 package accessors answer "none" for a null package instead of crashing (1.6.1170)
+bNullMoveController = true                      # crash guard: an actor being torn down no longer crashes its movement controller (1.6.1170)
+bFastInflate = true                             # compressed plugin records are decompressed with libdeflate; anything it cannot finish goes to the game's zlib (1.6.1170)
+bDecompressStats = false                        # logs each loading screen's time and the time spent decompressing records and archives
+bFastInflateAB = false                          # with bDecompressStats: alternates the game's zlib and libdeflate per loading screen, for a comparison
+
 [Warnings]
 bTextureLoadFailed = true                       # On exit, pops up a message box telling you one or more textures failed to load and have been logged
 bPrecomputedPathHasErrors = false               # On exit, pops up a message box telling you a precomputed path had an error
