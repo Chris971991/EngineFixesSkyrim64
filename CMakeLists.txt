@@ -125,6 +125,12 @@ endif()
 find_package(TBB CONFIG REQUIRED)
 find_package(safetyhook CONFIG REQUIRED)
 find_package(libdeflate CONFIG REQUIRED)
+find_package(lz4 CONFIG REQUIRED)
+if(TARGET lz4::lz4)
+    set(DOVAKARN_LZ4 lz4::lz4)        # vcpkg's name
+else()
+    set(DOVAKARN_LZ4 LZ4::lz4_static) # LZ4's own CMake files
+endif()
 
 if(POLICY CMP0167)
     cmake_policy(SET CMP0167 NEW)
@@ -191,6 +197,7 @@ target_link_libraries(
     TBB::tbbmalloc
     Boost::regex
     libdeflate::libdeflate_static
+    ${DOVAKARN_LZ4}
 )
 
 target_precompile_headers(

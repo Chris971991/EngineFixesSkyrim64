@@ -2,6 +2,10 @@
 
 #include "dovakarn_inflate_core.h"
 
+#include <lz4frame.h>
+#include <shared_mutex>
+#include <unordered_set>
+
 #include "settings.h"
 
 // Dovakarn (19/12/2026). SkyrimSE.exe 1.6.1170 carries zlib 1.2.7 (2012) and an LZ4 frame decoder of the same era.
@@ -13,7 +17,12 @@
 //   its buffer, bad data) is handed to the game's own inflate unchanged, so the result is never worse than before.
 // - Timing (bDecompressStats): every inflate call site and the archive (BSA) LZ4 frame decoder are timed, and each
 //   loading screen logs how long it took and how much of it was spent decompressing, all threads and main thread.
-//   bFastInflateAB alternates the game's inflate and libdeflate per loading screen, for an A/B in one game.
+//   bFastInflateAB alternates the game's decoders and ours per loading screen, for an A/B in one game.
+// - Archives (bFastLZ4): BSA v105 files are LZ4 frames, read by the archive stream (AE id 69666) through five LZ4F
+//   functions only: create (109998), decompress (110000), free (110004), getErrorName (110005), isError (110007). The
+//   context is opaque to the game, so a context made while the switch is on is LZ4 1.10's (Yann Collet, BSD-2) and goes
+//   to LZ4 1.10 for its whole life; one made by the game's own create stays the game's. isError and getErrorName are
+//   LZ4 1.10's for both (its error range covers the old one).
 //
 // Idea credit: Faster Decompression (Asciim0v, Nexus 174643); its code was not used.
 namespace Patches::DovakarnFastDecompress
@@ -27,6 +36,8 @@ namespace Patches::DovakarnFastDecompress
         Lz4fDecompressFn g_lz4f = nullptr;     // the game's LZ4F_decompress (AE id 110000)
 
         std::atomic<bool> g_fast{ false };
+        std::atomic<bool> g_fastLz4{ false };
+        bool              g_lz4Hooked = false;
         bool              g_stats = false;
         bool              g_ab = false;
         DWORD             g_mainThread = 0;
@@ -81,6 +92,91 @@ namespace Patches::DovakarnFastDecompress
         bool TryFast(ZStream* a_s, int a_flush)
         {
             return InflateWhole(Decompressor(), a_s, a_flush);
+        }
+
+        // The archive LZ4 frame functions: contexts made by LZ4 1.10 are known by address
+        SafetyHookInline                g_lz4Create, g_lz4Decompress, g_lz4Free;
+        std::shared_mutex               g_ownedLock;
+        std::unordered_set<const void*> g_owned;
+
+        bool Ours(const void* a_ctx)
+        {
+            std::shared_lock l(g_ownedLock);
+            return g_owned.contains(a_ctx);
+        }
+
+        std::size_t Lz4Create(void** a_ctx, unsigned a_version)
+        {
+            if (g_fastLz4.load(std::memory_order_relaxed)) {
+                LZ4F_dctx* d = nullptr;
+                if (!LZ4F_isError(LZ4F_createDecompressionContext(&d, LZ4F_VERSION)) && d) {
+                    {
+                        std::unique_lock l(g_ownedLock);
+                        g_owned.insert(d);
+                    }
+                    *a_ctx = d;
+                    return 0;
+                }
+            }
+            return g_lz4Create.call<std::size_t>(a_ctx, a_version);
+        }
+
+        std::size_t Lz4Decompress(void* a_ctx, void* a_dst, std::size_t* a_dstSize, const void* a_src, std::size_t* a_srcSize, const void* a_opts)
+        {
+            if (a_ctx && Ours(a_ctx))
+                return LZ4F_decompress(static_cast<LZ4F_dctx*>(a_ctx), a_dst, a_dstSize, a_src, a_srcSize, static_cast<const LZ4F_decompressOptions_t*>(a_opts));
+            return g_lz4Decompress.call<std::size_t>(a_ctx, a_dst, a_dstSize, a_src, a_srcSize, a_opts);
+        }
+
+        std::size_t Lz4Free(void* a_ctx)
+        {
+            if (a_ctx) {
+                bool mine;
+                {
+                    std::unique_lock l(g_ownedLock);
+                    mine = g_owned.erase(a_ctx) > 0;
+                }
+                if (mine)
+                    return LZ4F_freeDecompressionContext(static_cast<LZ4F_dctx*>(a_ctx));
+            }
+            return g_lz4Free.call<std::size_t>(a_ctx);
+        }
+
+        unsigned    Lz4IsError(std::size_t a_code) { return LZ4F_isError(a_code); }
+        const char* Lz4ErrorName(std::size_t a_code) { return LZ4F_getErrorName(a_code); }
+
+        bool Starts(std::uintptr_t a_at, std::initializer_list<std::uint8_t> a_bytes)
+        {
+            return std::memcmp(reinterpret_cast<const void*>(a_at), a_bytes.begin(), a_bytes.size()) == 0;
+        }
+
+        // All five or none: a context must never meet the other library's functions
+        bool HookLz4()
+        {
+            const REL::Relocation<std::uintptr_t> create{ REL::ID(109998) }, decompress{ REL::ID(110000) }, free{ REL::ID(110004) },
+                errorName{ REL::ID(110005) }, isError{ REL::ID(110007) };
+            if (!Starts(create.address(), { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x20, 0x8B, 0xDA, 0x48, 0x8B, 0xF9, 0xBA, 0xD0, 0x00, 0x00, 0x00 }) ||
+                !Starts(decompress.address(), { 0x40, 0x53, 0x55, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x81, 0xEC, 0x98, 0x00, 0x00, 0x00 }) ||
+                !Starts(free.address(), { 0x40, 0x57, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xF9, 0x48, 0x85, 0xC9 }) ||
+                !Starts(errorName.address(), { 0x48, 0x83, 0xF9, 0xED, 0x76, 0x15 }) ||
+                !Starts(isError.address(), { 0x33, 0xC0, 0x48, 0x83, 0xF9, 0xED, 0x0F, 0x97, 0xC0, 0xC3 })) {
+                logger::warn("fast decompression: unexpected code in the game's LZ4 frame functions, archives keep the game's LZ4"sv);
+                return false;
+            }
+            g_lz4Create = safetyhook::create_inline(create.address(), Lz4Create);
+            g_lz4Decompress = safetyhook::create_inline(decompress.address(), Lz4Decompress);
+            g_lz4Free = safetyhook::create_inline(free.address(), Lz4Free);
+            if (!g_lz4Create || !g_lz4Decompress || !g_lz4Free) {
+                g_lz4Create = {};
+                g_lz4Decompress = {};
+                g_lz4Free = {};
+                logger::warn("fast decompression: could not hook the game's LZ4 frame functions, archives keep the game's LZ4"sv);
+                return false;
+            }
+            auto& trampoline = SKSE::GetTrampoline();
+            trampoline.write_branch<5>(errorName.address(), Lz4ErrorName);
+            trampoline.write_branch<5>(isError.address(), Lz4IsError);
+            return true;
         }
 
         int InflateRecords(ZStream* a_s, int a_flush)
@@ -150,6 +246,7 @@ namespace Patches::DovakarnFastDecompress
             Totals::Snap      records{}, other{}, archives{};
             int               count = 0;
             bool              fastThisOne = false;
+            bool              fastLz4ThisOne = false;
 
             RE::BSEventNotifyControl ProcessEvent(const RE::MenuOpenCloseEvent* a_event, RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
             {
@@ -157,17 +254,21 @@ namespace Patches::DovakarnFastDecompress
                     return RE::BSEventNotifyControl::kContinue;
                 if (a_event->opening) {
                     ++count;
-                    if (g_ab)
-                        g_fast.store(count % 2 == 0, std::memory_order_relaxed);  // 1st: the game's own, 2nd: libdeflate, ...
+                    if (g_ab) {
+                        const bool ours = count % 2 == 0;  // 1st: the game's own, 2nd: ours, ...
+                        g_fast.store(ours, std::memory_order_relaxed);
+                        g_fastLz4.store(ours && g_lz4Hooked, std::memory_order_relaxed);
+                    }
                     fastThisOne = g_fast.load(std::memory_order_relaxed);
+                    fastLz4ThisOne = g_fastLz4.load(std::memory_order_relaxed);
                     openedAt = Now();
                     records = g_records.Take();
                     other = g_otherZlib.Take();
                     archives = g_archives.Take();
                 } else if (openedAt) {
                     const auto r = g_records.Take();
-                    logger::info("decompression: loading screen {} ({} for plugin records) took {:.0f} ms; {}; {}; {}"sv, count,
-                        fastThisOne ? "libdeflate" : "the game's zlib", Ms(Now() - openedAt), Line("plugin records", records, r),
+                    logger::info("decompression: loading screen {} ({} for plugin records, {} for archives) took {:.0f} ms; {}; {}; {}"sv, count,
+                        fastThisOne ? "libdeflate" : "the game's zlib", fastLz4ThisOne ? "LZ4 1.10" : "the game's LZ4", Ms(Now() - openedAt), Line("plugin records", records, r),
                         Line("other zlib", other, g_otherZlib.Take()), Line("archives (LZ4)", archives, g_archives.Take()));
                     if (fastThisOne && r.fastFallbacks != records.fastFallbacks)
                         logger::info("decompression: {} plugin records went to the game's inflate (libdeflate did not finish them)"sv, r.fastFallbacks - records.fastFallbacks);
@@ -183,9 +284,10 @@ namespace Patches::DovakarnFastDecompress
 #ifdef SKYRIM_AE
         g_mainThread = ::GetCurrentThreadId();  // preload runs on the game's main thread
         const bool fast = Settings::Dovakarn::bFastInflate.GetValue();
+        const bool fastLz4 = Settings::Dovakarn::bFastLZ4.GetValue();
         g_stats = Settings::Dovakarn::bDecompressStats.GetValue();
         g_ab = g_stats && Settings::Dovakarn::bFastInflateAB.GetValue();
-        if (!fast && !g_stats)
+        if (!fast && !fastLz4 && !g_stats)
             return;
         if (REL::Module::get().version() != SKSE::RUNTIME_SSE_1_6_1170) {
             logger::info("fast decompression: written for 1.6.1170 only, not installed"sv);
@@ -202,6 +304,11 @@ namespace Patches::DovakarnFastDecompress
             return;
         }
         trampoline.write_call<5>(records, InflateRecords);
+
+        if (fastLz4 || g_ab) {
+            g_lz4Hooked = HookLz4();
+            g_fastLz4.store(g_lz4Hooked && fastLz4, std::memory_order_relaxed);
+        }
 
         if (g_stats) {
             // every other caller of inflate in 1.6.1170 (save games, Scaleform, Havok, archives' zlib, ...): timed only
@@ -223,7 +330,9 @@ namespace Patches::DovakarnFastDecompress
             }
             logger::info("decompression timing on: plugin records, {} other zlib callers, archives{}"sv, hooked, g_ab ? "; A/B per loading screen" : "");
         }
-        logger::info("installed Dovakarn fast decompression (plugin records: {})"sv, fast ? "libdeflate" : "the game's zlib");
+        logger::info("installed Dovakarn fast decompression (plugin records: {}; archives: {})"sv,
+            g_ab ? "the game's zlib and libdeflate on alternate loading screens" : (fast ? "libdeflate" : "the game's zlib"),
+            g_ab && g_lz4Hooked ? "the game's LZ4 and LZ4 1.10 on alternate loading screens" : (g_fastLz4.load() ? "LZ4 1.10" : "the game's LZ4"));
 #endif
     }
 
@@ -232,7 +341,8 @@ namespace Patches::DovakarnFastDecompress
         if (!g_inflate || !g_stats)
             return;
         const Totals::Snap zero{};
-        logger::info("decompression before the main menu ({} for plugin records): {}; {}; {}"sv, g_fast.load() ? "libdeflate" : "the game's zlib",
+        logger::info("decompression before the main menu ({} for plugin records, {} for archives): {}; {}; {}"sv, g_fast.load() ? "libdeflate" : "the game's zlib",
+            g_fastLz4.load() ? "LZ4 1.10" : "the game's LZ4",
             Line("plugin records", zero, g_records.Take()), Line("other zlib", zero, g_otherZlib.Take()), Line("archives (LZ4)", zero, g_archives.Take()));
         static LoadingScreens sink;
         if (auto* ui = RE::UI::GetSingleton())

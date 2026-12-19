@@ -81,6 +81,7 @@ bNullPathTarget = true                          # crash guard: a package target 
 bPackageAccessorGuards = true                   # crash guard: 20 package accessors answer "none" for a null package instead of crashing (1.6.1170)
 bNullMoveController = true                      # crash guard: an actor being torn down no longer crashes its movement controller (1.6.1170)
 bFastInflate = true                             # compressed plugin records are decompressed with libdeflate; anything it cannot finish goes to the game's zlib (1.6.1170)
+bFastLZ4 = false                                # archives (BSA) decode with LZ4 1.10 instead of the game's LZ4 (contexts made while on stay LZ4 1.10's) (1.6.1170)
 bDecompressStats = false                        # logs each loading screen's time and the time spent decompressing records and archives
 bFastInflateAB = false                          # with bDecompressStats: alternates the game's zlib and libdeflate per loading screen, for a comparison
 

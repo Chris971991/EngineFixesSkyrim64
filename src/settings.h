@@ -62,6 +62,7 @@ namespace Settings
         static REX::TOML::Bool<> bPackageAccessorGuards("Dovakarn", "bPackageAccessorGuards", true);
         static REX::TOML::Bool<> bNullMoveController("Dovakarn", "bNullMoveController", true);
         static REX::TOML::Bool<> bFastInflate("Dovakarn", "bFastInflate", true);
+        static REX::TOML::Bool<> bFastLZ4("Dovakarn", "bFastLZ4", false);
         static REX::TOML::Bool<> bDecompressStats("Dovakarn", "bDecompressStats", false);
         static REX::TOML::Bool<> bFastInflateAB("Dovakarn", "bFastInflateAB", false);
     }

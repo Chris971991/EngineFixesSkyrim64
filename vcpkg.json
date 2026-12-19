@@ -13,6 +13,7 @@
     "safetyhook",
     "boost-regex",
     "tbb",
+    "lz4",
     {
       "name": "libdeflate",
       "default-features": false,

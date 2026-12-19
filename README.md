@@ -12,8 +12,9 @@
 >   the smithing menu crash after tempering (`bSmithingMenuStaleEntry`), and the shadow map patch's misaligned stack
 >   (aers/EngineFixesSkyrim64#102). Commit authors kept.
 > - `[Dovakarn]` switches in EngineFixes.toml: AI package race crash guards (sites found by Crowd Engine 2.2.5 by
->   uniwars; our own implementation, no Crowd Engine code) and libdeflate for compressed plugin records with
->   decompression timing (idea from Faster Decompression by Asciim0v; libdeflate by Eric Biggers, MIT).
+>   uniwars; our own implementation, no Crowd Engine code), libdeflate for compressed plugin records and LZ4 1.10 for
+>   archives, with decompression timing (idea from Faster Decompression by Asciim0v; libdeflate by Eric Biggers, MIT;
+>   LZ4 by Yann Collet, BSD-2-Clause).
 > How to build it: [DOVAKARN-BUILD.md](DOVAKARN-BUILD.md).
 > MIT licensed like the original ([LICENSE](LICENSE), copyright aers). All credit for Engine Fixes goes to aers; please
 > report problems with this build to Dovakarn, not upstream.

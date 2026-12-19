@@ -38,7 +38,10 @@ measures the cost: nothing measurable on blocks used over and over, about 10 ns 
   decompression + zlib only); `bDecompressStats` logs every loading screen's decompression time. `test\inflate.cmd
   <plugins>` runs the same code over every compressed record of real plugins (sizes, untouched streams on refusal,
   speed); with `ZLIB127` set to zlib 1.2.7's source it times the game's own zlib version on the same records.
+  `bFastLZ4` decodes archive (BSA) files with LZ4 1.10 (vcpkg `lz4`) instead of the game's LZ4 1.7.1. `test\lz4.cmd
+  <archives>` decodes every LZ4 file of real archives the game's way (sizes, frame ends, damaged frames, speed); with
+  `LZ4171` set to LZ4 r131's `lib` folder it builds the same test against 1.7.1 and runs both alternately.
 - A fresh build folder makes vcpkg resolve the 2024 baseline's port versions from git and build boost from source (45+
   minutes). Copying another fork worktree's `buildae\dovakarn\vcpkg_installed` with the same `cmake/ports` and
-  configuring with `-DVCPKG_MANIFEST_INSTALL=OFF` skips that (libdeflate then built once from its v1.25 source with
-  `/MT`, its CMake files in `share\libdeflate`).
+  configuring with `-DVCPKG_MANIFEST_INSTALL=OFF` skips that (libdeflate v1.25 and LZ4 v1.10.0 then built once from
+  source with `/MT`, their CMake files in `share\libdeflate` and `share\lz4`).
