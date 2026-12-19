@@ -4,7 +4,6 @@
 
 #include "clean_cosaves.h"
 #include "fixes/bslightingshader_parallax_bug.h"
-#include "fixes/dovakarn_package_guards.h"
 #include "fixes/fixes.h"
 #include "fixes/save_screenshots.h"
 #include "fixes/stuck_mouse_buttons.h"
@@ -21,20 +20,6 @@
 bool g_isPreloaded = false;
 
 std::chrono::high_resolution_clock::time_point start;
-
-// Dovakarn: every 30 s, what the package guards caught since the last look goes to this log and the client's
-static void StartGuardReports()
-{
-    std::thread([] {
-        for (;;) {
-            std::this_thread::sleep_for(std::chrono::seconds(30));
-            for (const auto& line : Fixes::DovakarnPackageGuards::NewCatches()) {
-                logger::warn("{}"sv, line);
-                Memory::Allocator::ToClientLog(line.c_str());
-            }
-        }
-    }).detach();
-}
 
 void MessageHandler(SKSE::MessagingInterface::Message* a_msg)
 {
@@ -63,7 +48,6 @@ void MessageHandler(SKSE::MessagingInterface::Message* a_msg)
                 Warnings::WarnActiveRefrHandleCount(Settings::Warnings::uRefrMainMenuLimit.GetValue());
             }
             Patches::DovakarnFastDecompress::OnDataLoaded();
-            StartGuardReports();
 
             auto timeElapsed = std::chrono::high_resolution_clock::now() - start;
             logger::info("time to main menu {}"sv, std::chrono::duration_cast<std::chrono::milliseconds>(timeElapsed).count());
@@ -123,7 +107,7 @@ extern "C" __declspec(dllexport) void __stdcall Initialize()
     }
 
     auto& trampoline = SKSE::GetTrampoline();
-    trampoline.create(1 << 13);  // Dovakarn: room for the package guards' stubs (about 2 KB)
+    trampoline.create(1 << 13);  // Dovakarn: room for our call and branch thunks
 
     Settings::Load();
 

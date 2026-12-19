@@ -16,7 +16,6 @@ set(headers ${headers}
 	src/fixes/conjuration_enchant_absorbs.h
 	src/fixes/create_armor_node_nullptr_crash.h
 	src/fixes/double_perk_apply.h
-	src/fixes/dovakarn_package_guards.h
 	src/fixes/equip_shout_event_spam.h
 	src/fixes/esl_cell_loading_bug.h
 	src/fixes/facegen_morphdatahead_nullptr_crash.h

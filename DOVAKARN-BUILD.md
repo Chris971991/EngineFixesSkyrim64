@@ -31,10 +31,9 @@ measures the cost: nothing measurable on blocks used over and over, about 10 ns 
   stuck mouse buttons (upstream PR #87, with our change: only a menu that takes the mouse triggers it, every held button
   is released), the smithing menu's freed entry after tempering (`bSmithingMenuStaleEntry`), the shadow map stub's
   stack alignment.
-- `src/fixes/dovakarn_package_guards.h`: AI package race crash guards, `[Dovakarn]` switches in EngineFixes.toml. The
-  file is DERIVED FROM Crowd Engine 2.2.5 (uniwars, GPL-3.0; its source was read while writing it) and is GPL-3.0,
-  not MIT. It stays out of every served build until Chris decides (GPL source, permission, or clean room). Byte-checked;
-  catches are logged every 30 s (EngineFixes.log and, through `DovakarnHeapDamageSink`, the Dovakarn client's log).
+- AI package race crash guards: NOT in this branch. They are derived from Crowd Engine 2.2.5 (uniwars, GPL-3.0) and
+  parked on branch `dovakarn/package-guards` until Chris decides (publish under GPL-3.0 with source, the author's
+  permission, or a clean-room rewrite); nothing on this branch depends on them.
 - `src/patches/dovakarn_fast_decompress.cpp`: compressed plugin records inflate with libdeflate (vcpkg `libdeflate`,
   decompression + zlib only); `bDecompressStats` logs every loading screen's decompression time. `test\inflate.cmd
   <plugins>` runs the same code over every compressed record of real plugins (sizes, untouched streams on refusal,

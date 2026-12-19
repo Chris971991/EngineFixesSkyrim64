@@ -15,12 +15,6 @@ extern "C" std::atomic<HeapDamageFn> dovHeapDamage;
 static std::atomic<void (*)(const char* a_line)> g_heapDamageSink{ nullptr };
 extern "C" __declspec(dllexport) void DovakarnHeapDamageSink(void (*a_sink)(const char* a_line)) { g_heapDamageSink.store(a_sink, std::memory_order_release); }
 
-void Memory::Allocator::ToClientLog(const char* a_line)
-{
-    if (const auto sink = g_heapDamageSink.load(std::memory_order_acquire))
-        sink(a_line);
-}
-
 // For the client's own crash guards: the code that last freed the block at this address, 0 when that is not known
 extern "C" __declspec(dllexport) std::uintptr_t DovakarnLastFreer(const void* a_mem) { return Memory::LastFreer::Of(a_mem); }
 
