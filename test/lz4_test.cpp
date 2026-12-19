@@ -9,7 +9,7 @@
 // Built twice by lz4.cmd: against LZ4 1.10 (what bFastLZ4 uses) and against LZ4 1.7.1 (the version in SkyrimSE.exe
 // 1.6.1170: LZ4_versionNumber returns 10701), so both are timed on the same files. Both print an output checksum: they
 // must match.
-// Usage: out\lz4-<ver>.exe [--chunk <source bytes per call>] <archive.bsa> [<archive.bsa> ...]
+// Usage: out\lz4-<ver>.exe [--chunk <source bytes per call>] [--sums <file>] <archive.bsa> [<archive.bsa> ...]
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -78,8 +78,14 @@ static long long Decode(const std::uint8_t* a_src, std::size_t a_srcLen, std::ui
 int main(int argc, char** argv)
 {
     std::printf("LZ4 %d.%d.%d\n", LZ4_versionNumber() / 10000, LZ4_versionNumber() / 100 % 100, LZ4_versionNumber() % 100);
-    if (argc > 2 && std::strcmp(argv[1], "--chunk") == 0) {  // --chunk <bytes>: source bytes per call
-        g_chunk = std::strtoull(argv[2], nullptr, 10);
+    std::FILE* sums = nullptr;  // --sums <file>: one line per LZ4 file (archive, offset, size, checksum), for lz4.cmd to compare versions
+    while (argc > 2 && argv[1][0] == '-' && argv[1][1] == '-') {
+        if (std::strcmp(argv[1], "--chunk") == 0)  // --chunk <bytes>: source bytes per call
+            g_chunk = std::strtoull(argv[2], nullptr, 10);
+        else if (std::strcmp(argv[1], "--sums") == 0 && !(sums = std::fopen(argv[2], "w"))) {
+            std::printf("cannot write %s\n", argv[2]);
+            return 2;
+        }
         argv += 2;
         argc -= 2;
     }
@@ -122,7 +128,7 @@ int main(int argc, char** argv)
         std::size_t archiveIn = 0, archiveOut = 0;
         double      archiveSeconds = 0;
         for (const auto& k : packed) {
-            out.resize(std::size_t(k.outLen) + 64);  // room past the declared size, so an overrun shows as a size mismatch
+            out.resize(k.outLen);  // exactly the file's size, as the game's scratch buffer: more output than that is an error
             bool       ended = false;
             const auto t0 = std::chrono::steady_clock::now();
             const auto n = Decode(bsa.data() + k.at, k.frameLen, out.data(), out.size(), &ended);
@@ -130,6 +136,9 @@ int main(int argc, char** argv)
             CHECK(n == k.outLen && ended, "%s: file at %zu decoded to %lld of %u bytes (frame ended: %d)", argv[a], k.at, n, k.outLen, ended);
             if (n > 0)
                 sum = Fnv(sum, out.data(), std::size_t(n));
+            if (sums)
+                std::fprintf(sums, "%d %zu %u %016llx\n", a, k.at, k.outLen,
+                    static_cast<unsigned long long>(n > 0 ? Fnv(0xcbf29ce484222325ull, out.data(), std::size_t(n)) : 0));
             archiveIn += k.frameLen;
             archiveOut += k.outLen;
         }
@@ -143,7 +152,7 @@ int main(int argc, char** argv)
                 continue;
             ++tested;
             bad.assign(bsa.begin() + k.at, bsa.begin() + k.at + k.frameLen);
-            out.resize(std::size_t(k.outLen) + 64);
+            out.resize(k.outLen);
             bool ended = false;
             const auto cut = Decode(bad.data(), bad.size() / 2, out.data(), out.size(), &ended);
             CHECK(cut < 0 || !ended, "%s: a frame cut in half at %zu reported as complete", argv[a], k.at);
@@ -163,5 +172,7 @@ int main(int argc, char** argv)
         plainFiles, inBytes / 1e6, outBytes / 1e6, seconds * 1000, seconds > 0 ? outBytes / 1e6 / seconds : 0.0,
         static_cast<unsigned long long>(sum));
     std::printf(failures ? "FAIL (%d)\n" : "PASS\n", failures);
+    if (sums)
+        std::fclose(sums);
     return failures ? 1 : 0;
 }
