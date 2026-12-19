@@ -38,6 +38,7 @@ namespace Patches::DovakarnFastDecompress
         std::atomic<bool> g_fast{ false };
         std::atomic<bool> g_fastLz4{ false };
         bool              g_lz4Hooked = false;
+        bool              g_recordsHooked = false;
         bool              g_stats = false;
         bool              g_ab = false;
         DWORD             g_mainThread = 0;
@@ -260,7 +261,7 @@ namespace Patches::DovakarnFastDecompress
                     ++count;
                     if (g_ab) {
                         const bool ours = count % 2 == 0;  // 1st: the game's own, 2nd: ours, ...
-                        g_fast.store(ours, std::memory_order_relaxed);
+                        g_fast.store(ours && g_recordsHooked, std::memory_order_relaxed);  // libdeflate only when the record site is ours
                         g_fastLz4.store(ours && g_lz4Hooked, std::memory_order_relaxed);  // LZ4 only when bFastLZ4 hooked it
                     }
                     fastThisOne = g_fast.load(std::memory_order_relaxed);
@@ -312,6 +313,7 @@ namespace Patches::DovakarnFastDecompress
         const auto records = CallSite(14032, 0x211, inflate.address());  // the plugin record decompression (TESFile)
         if (records) {
             trampoline.write_call<5>(records, InflateRecords);
+            g_recordsHooked = true;
         } else {
             g_fast.store(false, std::memory_order_relaxed);
             logger::warn("fast decompression: unexpected code at 14032+0x211, plugin records keep the game's zlib and are not timed"sv);
