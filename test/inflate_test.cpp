@@ -1,6 +1,7 @@
 // Dovakarn: runs the plugin-record fast inflate (src/patches/dovakarn_inflate_core.h, the code the DLL uses) over every
 // compressed record of the plugins given, and checks what the game relies on:
-//  1. each record inflates to exactly the size its header declares, and the stream ends where the record ends;
+//  1. each record inflates to exactly the size its header declares; input after the stream's end is left unread, as
+//     zlib leaves it (some plugins pad a record past its stream with zero bytes: The Great Town of Karthwasten.esp);
 //  2. a too-small output buffer, damaged data, a started stream or a flush other than Z_NO_FLUSH leave the stream
 //     untouched (the game's own inflate then gets it as if we were not there);
 //  3. how fast: MB out per second over all records (compare with test/inflate_zlib.py, zlib on the same records).
@@ -18,7 +19,7 @@
 // inflate.cmd when ZLIB127 points at it: each record is inflated by both, alternately, so a busy machine slows both alike.
 #    include <zlib.h>
 static double zlibSeconds = 0;
-static bool   ZlibOnce(const std::uint8_t* a_in, std::uint32_t a_inLen, std::uint8_t* a_out, std::uint32_t a_outLen)
+static bool   ZlibOnce(const std::uint8_t* a_in, std::uint32_t a_inLen, std::uint8_t* a_out, std::uint32_t a_outLen, std::uint32_t* a_left)
 {
     z_stream z{};
     if (inflateInit(&z) != Z_OK)
@@ -28,6 +29,7 @@ static bool   ZlibOnce(const std::uint8_t* a_in, std::uint32_t a_inLen, std::uin
     const int  r = inflate(&z, Z_NO_FLUSH);
     zlibSeconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     inflateEnd(&z);
+    *a_left = z.avail_in;
     return r == Z_STREAM_END && z.total_out == a_outLen;
 }
 #endif
@@ -40,7 +42,7 @@ static int failures = 0;
 int main(int argc, char** argv)
 {
     auto* d = libdeflate_alloc_decompressor();
-    std::size_t records = 0, inBytes = 0, outBytes = 0;
+    std::size_t records = 0, inBytes = 0, outBytes = 0, padded = 0;
     double seconds = 0;
     std::uint32_t sum = 1;
     for (int a = 1; a < argc; ++a) {
@@ -67,13 +69,19 @@ int main(int argc, char** argv)
                 seconds += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
                 CHECK(ok, "%s record at %zu did not inflate", argv[a], p);
                 CHECK(s.totalOut == declared && s.availOut == 0, "%s record at %zu: %u out, header says %u", argv[a], p, s.totalOut, declared);
-                CHECK(s.availIn == 0 && s.nextIn == data + size, "%s record at %zu: %u input bytes left", argv[a], p, s.availIn);
+                CHECK(s.nextIn + s.availIn == data + size && s.totalIn == size - 4 - s.availIn, "%s record at %zu: input counts do not add up", argv[a], p);
+                if (s.availIn) {
+                    ++padded;
+                    std::printf("%s record at %zu: %u bytes after the stream's end left unread (as zlib does)\n", argv[a], p, s.availIn);
+                }
                 CHECK(out[declared] == 0xAB, "%s record at %zu: wrote past the declared size", argv[a], p);
                 sum = libdeflate_adler32(sum, out.data(), declared);
 #ifdef DOV_ZLIB_BENCH
                 {
                     std::vector<std::uint8_t> z(declared);
-                    CHECK(ZlibOnce(data + 4, size - 4, z.data(), declared) && std::memcmp(z.data(), out.data(), declared) == 0, "zlib 1.2.7 differs at %zu", p);
+                    std::uint32_t left = 0;
+                    CHECK(ZlibOnce(data + 4, size - 4, z.data(), declared, &left) && std::memcmp(z.data(), out.data(), declared) == 0, "zlib 1.2.7 differs at %zu", p);
+                    CHECK(left == s.availIn, "zlib 1.2.7 left %u input bytes at %zu, we left %u", left, p, s.availIn);
                 }
 #endif
                 ++records; ++fileRecords; inBytes += size - 4; outBytes += declared;
@@ -109,8 +117,8 @@ int main(int argc, char** argv)
         std::printf("%s: %zu compressed records\n", argv[a], fileRecords);
     }
     libdeflate_free_decompressor(d);
-    std::printf("records %zu, in %.1f MB, out %.1f MB, inflate %.1f ms, %.0f MB/s out, adler32 of all output %08x\n", records, inBytes / 1048576.0,
-        outBytes / 1048576.0, seconds * 1000, outBytes / 1048576.0 / seconds, sum);
+    std::printf("records %zu (%zu with bytes after the stream), in %.1f MB, out %.1f MB, inflate %.1f ms, %.0f MB/s out, adler32 of all output %08x\n", records,
+        padded, inBytes / 1048576.0, outBytes / 1048576.0, seconds * 1000, outBytes / 1048576.0 / seconds, sum);
 #ifdef DOV_ZLIB_BENCH
     std::printf("zlib %s on the same records: %.1f ms, %.0f MB/s out; libdeflate is %.2fx as fast\n", zlibVersion(), zlibSeconds * 1000,
         outBytes / 1048576.0 / zlibSeconds, zlibSeconds / seconds);
