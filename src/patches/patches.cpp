@@ -2,6 +2,7 @@
 
 #include "disable_chargen_precache.h"
 #include "disable_snow_flag.h"
+#include "dovakarn_fast_decompress.h"
 #include "enable_achievements.h"
 #include "form_caching.h"
 #include "ini_setting_collection.h"
@@ -60,5 +61,7 @@ namespace Patches
 
         if (Settings::Patches::bWaterflowAnimation.GetValue())
             WaterflowAnimation::Install();
+
+        DovakarnFastDecompress::Install();
     }
 }

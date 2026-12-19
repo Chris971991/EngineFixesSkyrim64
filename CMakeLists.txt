@@ -124,6 +124,7 @@ endif()
 
 find_package(TBB CONFIG REQUIRED)
 find_package(safetyhook CONFIG REQUIRED)
+find_package(libdeflate CONFIG REQUIRED)
 
 if(POLICY CMP0167)
     cmake_policy(SET CMP0167 NEW)
@@ -189,6 +190,7 @@ target_link_libraries(
     TBB::tbb
     TBB::tbbmalloc
     Boost::regex
+    libdeflate::libdeflate_static
 )
 
 target_precompile_headers(
