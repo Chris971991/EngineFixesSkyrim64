@@ -1,6 +1,7 @@
 @echo off
 rem Builds and runs lz4_test.cpp (archive LZ4 decoding, bFastLZ4) against the LZ4 1.10 the DLL links (build the fork first).
 rem set LZ4171=<lz4 r131 (1.7.1) lib folder> to also build and run it against the game's own LZ4 version, alternately.
+rem Arguments: [--chunk <source bytes per call>] <archives>; run it with several chunk sizes (odd, 4096, 65536, 262144).
 call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat" >nul
 cd /d "%~dp0"
 set I=..\buildae\dovakarn\vcpkg_installed\x64-windows-static

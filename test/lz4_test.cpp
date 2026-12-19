@@ -1,15 +1,19 @@
 // Dovakarn: decodes every LZ4-compressed file of the BSA (v105) archives given, the way the game's archive stream does
-// (AE id 69666: one frame context per file, LZ4F_decompress fed in chunks, LZ4F_isError on each return), and checks:
+// (AE id 69666: one frame context per file; source fed in read-sized chunks; every LZ4F_decompress call writes from the
+// START of the same scratch buffer ([rbp-78h], capacity [r14+14h], options NULL) and the bytes are then copied out with
+// memcpy; LZ4F_isError on each return). Writing to the same buffer each call makes LZ4F keep its 64 KB history in the
+// context (the path big linked-block frames take in game), so each source chunk size below is run, and checks:
 //  1. each file decodes to exactly the size its archive record declares, and the frame ends where the file ends;
 //  2. a damaged frame is reported as an error (never a crash, never a silent short file);
 //  3. how fast: MB out per second, decode time only (the archive is read into memory first).
 // Built twice by lz4.cmd: against LZ4 1.10 (what bFastLZ4 uses) and against LZ4 1.7.1 (the version in SkyrimSE.exe
 // 1.6.1170: LZ4_versionNumber returns 10701), so both are timed on the same files. Both print an output checksum: they
 // must match.
-// Usage: out\lz4-<ver>.exe <archive.bsa> [<archive.bsa> ...]
+// Usage: out\lz4-<ver>.exe [--chunk <source bytes per call>] <archive.bsa> [<archive.bsa> ...]
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <vector>
@@ -34,30 +38,34 @@ static std::uint64_t Fnv(std::uint64_t h, const std::uint8_t* p, std::size_t n)
     return h;
 }
 
-// One file, the game's way. Returns the bytes written, or -1 on an LZ4 error.
+static std::size_t g_chunk = 64 * 1024;  // source bytes per call (the game's read size varies)
+static std::vector<std::uint8_t> g_scratch;  // the game's scratch buffer: every call writes from its start
+
+// One file, the game's way: decoded into the scratch buffer, each piece copied out to a_dst. Returns the bytes copied
+// out, or -1 on an LZ4 error (or more output than a_dstLen).
 static long long Decode(const std::uint8_t* a_src, std::size_t a_srcLen, std::uint8_t* a_dst, std::size_t a_dstLen, bool* a_ended)
 {
     LZ4F_decompressionContext_t ctx = nullptr;
     if (LZ4F_isError(LZ4F_createDecompressionContext(&ctx, LZ4F_VERSION)))
         return -1;
-    constexpr std::size_t kChunk = 64 * 1024;
+    if (g_scratch.size() < a_dstLen)
+        g_scratch.resize(a_dstLen);
     std::size_t in = 0, out = 0, hint = 1;
     long long   result = 0;
     *a_ended = false;
-    while (in < a_srcLen && hint != 0) {
-        std::size_t srcSize = (a_srcLen - in) < kChunk ? (a_srcLen - in) : kChunk;
-        std::size_t dstSize = a_dstLen - out;
-        hint = LZ4F_decompress(ctx, a_dst + out, &dstSize, a_src + in, &srcSize, nullptr);
-        if (LZ4F_isError(hint)) {
+    while (hint != 0) {
+        std::size_t srcSize = (a_srcLen - in) < g_chunk ? (a_srcLen - in) : g_chunk;
+        std::size_t dstSize = a_dstLen;  // capacity: the whole file, as the game's scratch buffer
+        hint = LZ4F_decompress(ctx, g_scratch.data(), &dstSize, a_src + in, &srcSize, nullptr);
+        if (LZ4F_isError(hint) || out + dstSize > a_dstLen) {
             result = -1;
             break;
         }
+        std::memcpy(a_dst + out, g_scratch.data(), dstSize);
         in += srcSize;
         out += dstSize;
-        if (srcSize == 0 && dstSize == 0) {  // no progress: the output is full but the frame wants more
-            result = -1;
+        if (srcSize == 0 && dstSize == 0)  // no progress: the source is used up but the frame wants more
             break;
-        }
     }
     if (result == 0) {
         *a_ended = hint == 0 && in == a_srcLen;
@@ -70,6 +78,12 @@ static long long Decode(const std::uint8_t* a_src, std::size_t a_srcLen, std::ui
 int main(int argc, char** argv)
 {
     std::printf("LZ4 %d.%d.%d\n", LZ4_versionNumber() / 10000, LZ4_versionNumber() / 100 % 100, LZ4_versionNumber() % 100);
+    if (argc > 2 && std::strcmp(argv[1], "--chunk") == 0) {  // --chunk <bytes>: source bytes per call
+        g_chunk = std::strtoull(argv[2], nullptr, 10);
+        argv += 2;
+        argc -= 2;
+    }
+    std::printf("source chunk %zu bytes, output into one scratch buffer from its start each call\n", g_chunk);
     std::size_t   files = 0, inBytes = 0, outBytes = 0, plainFiles = 0;
     double        seconds = 0;
     std::uint64_t sum = 0xcbf29ce484222325ull;
