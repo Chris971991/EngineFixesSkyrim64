@@ -18,28 +18,33 @@ namespace Fixes::StuckMouseButtons
             MenuOpenCloseEventSink(const MenuOpenCloseEventSink&) = delete;
             MenuOpenCloseEventSink& operator=(const MenuOpenCloseEventSink&) = delete;
 
-            static void TrySendMouseUp(RE::IMenu* a_menu)
+            // Dovakarn: one MouseUp per held button (the state is a mask: bit 0 left, 1 right, 2 middle), not only the left
+            static void TrySendMouseUp(RE::IMenu* a_menu, std::uint32_t a_buttons)
             {
                 auto* cursor = RE::MenuCursor::GetSingleton();
                 if (!cursor)
                     return;
 
-                RE::GFxMouseEvent mouseUp(
-                    RE::GFxEvent::EventType::kMouseUp,
-                    0,
-                    cursor->cursorPosX,
-                    cursor->cursorPosY,
-                    0.0f,
-                    0);
+                for (std::uint32_t button = 0; button < 32; ++button) {
+                    if ((a_buttons & (1u << button)) == 0)
+                        continue;
+                    RE::GFxMouseEvent mouseUp(
+                        RE::GFxEvent::EventType::kMouseUp,
+                        button,
+                        cursor->cursorPosX,
+                        cursor->cursorPosY,
+                        0.0f,
+                        0);
 
-                a_menu->uiMovie->HandleEvent(mouseUp);
+                    a_menu->uiMovie->HandleEvent(mouseUp);
+                }
             }
 
             RE::BSEventNotifyControl ProcessEvent(
                 const RE::MenuOpenCloseEvent* a_event,
                 RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
             {
-                if (!a_event || !a_event->opening)
+                if (!a_event || !a_event->opening || a_event->menuName == RE::CursorMenu::MENU_NAME)
                     return RE::BSEventNotifyControl::kContinue;
 
                 SKSE::GetTaskInterface()->AddTask([menuName = std::string(a_event->menuName.c_str())]() {
@@ -51,6 +56,11 @@ namespace Fixes::StuckMouseButtons
                     auto       it = ui->menuMap.find(menuName.c_str());
                     if (it != ui->menuMap.end())
                         openedMenu = it->second.menu.get();
+
+                    // Dovakarn: only a menu that takes the mouse can steal its button-up. A HUD-type menu, a fader or a
+                    // notice opening while the player drags (an item model, the map) must not cut the drag off.
+                    if (!openedMenu || !(openedMenu->UsesCursor() || openedMenu->PausesGame()))
+                        return;
 
                     for (auto& menuPtr : ui->menuStack) {
                         auto* menu = menuPtr.get();
@@ -64,8 +74,7 @@ namespace Fixes::StuckMouseButtons
                         if (fButtons == 0)
                             continue;
 
-                        TrySendMouseUp(menu);
-                        return;
+                        TrySendMouseUp(menu, fButtons);
                     }
                 });
 
