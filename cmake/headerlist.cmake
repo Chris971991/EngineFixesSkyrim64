@@ -54,6 +54,7 @@ set(headers ${headers}
 	src/patches/disable_chargen_precache.h
 	src/patches/disable_snow_flag.h
 	src/patches/dovakarn_fast_decompress.h
+	src/patches/dovakarn_pool_caps.h
 	src/patches/dovakarn_inflate_core.h
 	src/patches/enable_achievements.h
 	src/patches/form_caching.h

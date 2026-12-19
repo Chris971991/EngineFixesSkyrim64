@@ -14,7 +14,8 @@
 > - `[Dovakarn]` switches in EngineFixes.toml: AI package race crash guards (sites found by Crowd Engine 2.2.5 by
 >   uniwars; our own implementation, no Crowd Engine code), libdeflate for compressed plugin records and LZ4 1.10 for
 >   archives, with decompression timing (idea from Faster Decompression by Asciim0v; libdeflate by Eric Biggers, MIT;
->   LZ4 by Yann Collet, BSD-2-Clause).
+>   LZ4 by Yann Collet, BSD-2-Clause), and thread caps for the worker pools of CBPC and FSMP (`iCbpcThreads`,
+>   `iFsmpThreads`), set before those plugins start, for the exact builds Dovakarn serves only.
 > How to build it: [DOVAKARN-BUILD.md](DOVAKARN-BUILD.md).
 > MIT licensed like the original ([LICENSE](LICENSE), copyright aers). All credit for Engine Fixes goes to aers; please
 > report problems with this build to Dovakarn, not upstream.

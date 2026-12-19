@@ -12,6 +12,7 @@
 #include "memory/allocator.h"
 #include "memory/memory.h"
 #include "patches/dovakarn_fast_decompress.h"
+#include "patches/dovakarn_pool_caps.h"
 #include "patches/patches.h"
 #include "patches/save_added_sound_categories.h"
 #include "settings.h"
@@ -38,6 +39,9 @@ static void StartGuardReports()
 void MessageHandler(SKSE::MessagingInterface::Message* a_msg)
 {
     switch (a_msg->type) {
+    case SKSE::MessagingInterface::kPostLoad:
+        Patches::DovakarnPoolCaps::Report();
+        break;
     case SKSE::MessagingInterface::kDataLoaded:
         {
             if (Settings::General::bCleanSKSECoSaves.GetValue())
@@ -130,6 +134,7 @@ extern "C" __declspec(dllexport) void __stdcall Initialize()
         logger::trace("enabled verbose logging"sv);
     }
 
+    Patches::DovakarnPoolCaps::Install();  // before SKSE loads CBPC and FSMP
     Memory::Install();
     Patches::Install();
     Fixes::Install();

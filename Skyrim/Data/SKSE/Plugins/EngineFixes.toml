@@ -84,6 +84,8 @@ bFastInflate = true                             # compressed plugin records are 
 bFastLZ4 = false                                # archives (BSA) decode with LZ4 1.10 instead of the game's LZ4 (contexts made while on stay LZ4 1.10's) (1.6.1170)
 bDecompressStats = false                        # logs each loading screen's time and the time spent decompressing records and archives
 bFastInflateAB = false                          # with bDecompressStats: alternates the game's zlib and libdeflate per loading screen, for a comparison
+iCbpcThreads = 0                                # CBPC (cbp.dll 1.7.3) worker threads; 0 = as it ships (one per logical CPU, woken every frame)
+iFsmpThreads = 0                                # FSMP (hdtsmp64.dll, the build Dovakarn serves) TBB threads; 0 = as it ships (one per logical CPU)
 
 [Warnings]
 bTextureLoadFailed = true                       # On exit, pops up a message box telling you one or more textures failed to load and have been logged

@@ -5,6 +5,7 @@ set(sources ${sources}
 	src/memory/allocator.cpp
 	src/memory/memory.cpp
 	src/patches/dovakarn_fast_decompress.cpp
+	src/patches/dovakarn_pool_caps.cpp
 	src/patches/patches.cpp
 	src/patches/save_added_sound_categories.cpp
 	src/patches/tree_lod_reference_caching.cpp

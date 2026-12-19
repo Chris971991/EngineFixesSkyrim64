@@ -41,6 +41,11 @@ measures the cost: nothing measurable on blocks used over and over, about 10 ns 
   `bFastLZ4` decodes archive (BSA) files with LZ4 1.10 (vcpkg `lz4`) instead of the game's LZ4 1.7.1. `test\lz4.cmd
   <archives>` decodes every LZ4 file of real archives the game's way (sizes, frame ends, damaged frames, speed); with
   `LZ4171` set to LZ4 r131's `lib` folder it builds the same test against 1.7.1 and runs both alternately.
+- `src/patches/dovakarn_pool_caps.cpp`: `iCbpcThreads` / `iFsmpThreads` cap CBPC's ConcRT pool and FSMP's TBB pool
+  (both one thread per logical CPU as they ship, neither has a setting). The preload `Initialize()` registers an ntdll
+  DLL-load notification; when cbp.dll or hdtsmp64.dll is mapped, before its own start-up, the pool-size static is set.
+  Only for the builds read (cbp.dll 1.7.3 size 0x123000 stamp 0x6ac2ab07; hdtsmp64.dll size 0x41b000 stamp 0x6a8f44a9)
+  and their instruction bytes; anything else is left as it ships. The outcome is logged at kPostLoad.
 - A fresh build folder makes vcpkg resolve the 2024 baseline's port versions from git and build boost from source (45+
   minutes). Copying another fork worktree's `buildae\dovakarn\vcpkg_installed` with the same `cmake/ports` and
   configuring with `-DVCPKG_MANIFEST_INSTALL=OFF` skips that (libdeflate v1.25 and LZ4 v1.10.0 then built once from

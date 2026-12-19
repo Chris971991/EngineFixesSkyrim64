@@ -65,6 +65,8 @@ namespace Settings
         static REX::TOML::Bool<> bFastLZ4("Dovakarn", "bFastLZ4", false);
         static REX::TOML::Bool<> bDecompressStats("Dovakarn", "bDecompressStats", false);
         static REX::TOML::Bool<> bFastInflateAB("Dovakarn", "bFastInflateAB", false);
+        static REX::TOML::I32<>  iCbpcThreads("Dovakarn", "iCbpcThreads", 0);
+        static REX::TOML::I32<>  iFsmpThreads("Dovakarn", "iFsmpThreads", 0);
     }
 
     namespace Patches
