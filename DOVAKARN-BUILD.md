@@ -32,7 +32,8 @@ measures the cost: nothing measurable on blocks used over and over, about 10 ns 
   is released), the smithing menu's freed entry after tempering (`bSmithingMenuStaleEntry`), the shadow map stub's
   stack alignment.
 - `src/fixes/dovakarn_package_guards.h`: AI package race crash guards, `[Dovakarn]` switches in EngineFixes.toml. The
-  crash sites were found by Crowd Engine 2.2.5 (uniwars, GPL-3.0); this is our own code, not theirs. Byte-checked;
+  file is DERIVED FROM Crowd Engine 2.2.5 (uniwars, GPL-3.0; its source was read while writing it) and is GPL-3.0,
+  not MIT. It stays out of every served build until Chris decides (GPL source, permission, or clean room). Byte-checked;
   catches are logged every 30 s (EngineFixes.log and, through `DovakarnHeapDamageSink`, the Dovakarn client's log).
 - `src/patches/dovakarn_fast_decompress.cpp`: compressed plugin records inflate with libdeflate (vcpkg `libdeflate`,
   decompression + zlib only); `bDecompressStats` logs every loading screen's decompression time. `test\inflate.cmd
