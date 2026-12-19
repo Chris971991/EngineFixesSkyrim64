@@ -2,6 +2,8 @@
 
 #include "settings.h"
 
+#include <bit>
+
 // Dovakarn (19/12/2026). Two physics mods we serve start a worker pool as big as the PC's logical CPU count, and neither
 // has a setting for it:
 // - CBPC (cbp.dll 1.7.3) links Microsoft's ConcRT. Its default scheduler gets one virtual processor per logical CPU and
@@ -178,13 +180,13 @@ namespace Patches::DovakarnPoolCaps
         {
             switch (a_mod.outcome) {
             case Outcome::kCapped:
-                return fmt::format("{}: worker pool capped at {} threads (this PC has {})", a_what, a_mod.cap, g_cpus);
+                return fmt::format("{}: worker pool capped at {} threads (the game may use {} logical CPUs)", a_what, a_mod.cap, g_cpus);
             case Outcome::kOtherBuild:
                 return fmt::format("{}: not the build this was written for (size {:#x}, time stamp {:#x}), left as it ships", a_what, a_mod.size, a_mod.stamp);
             case Outcome::kAlreadySet:
                 return fmt::format("{}: its pool size was already set when it loaded, left as it ships", a_what);
             case Outcome::kNotNeeded:
-                return fmt::format("{}: the cap ({}) is not below this PC's {} logical CPUs, left as it ships", a_what, a_mod.cap, g_cpus);
+                return fmt::format("{}: the cap ({}) is not below the game's {} logical CPUs, left as it ships", a_what, a_mod.cap, g_cpus);
             case Outcome::kLoadedTooEarly:
                 return fmt::format("{}: already loaded before Engine Fixes, left as it ships", a_what);
             default:
@@ -199,7 +201,14 @@ namespace Patches::DovakarnPoolCaps
         g_fsmp.cap = std::max(0, Settings::Dovakarn::iFsmpThreads.GetValue());
         if (g_cbpc.cap == 0 && g_fsmp.cap == 0)
             return;
+        if (g_fsmp.cap == 1)
+            g_fsmp.cap = 2;  // TBB's concurrency counts the calling thread: 1 would leave FSMP no worker at all
+        // What the two pools would size themselves to: the CPUs this process may run on (its affinity), so a cap is
+        // never above what they would have used
         g_cpus = static_cast<int>(::GetActiveProcessorCount(ALL_PROCESSOR_GROUPS));
+        DWORD_PTR processMask = 0, systemMask = 0;
+        if (::GetProcessAffinityMask(::GetCurrentProcess(), &processMask, &systemMask) && processMask)
+            g_cpus = std::min(g_cpus, static_cast<int>(std::popcount(static_cast<std::uint64_t>(processMask))));
         if (g_cbpc.cap > 0 && ::GetModuleHandleW(L"cbp.dll"))
             g_cbpc.outcome = Outcome::kLoadedTooEarly;
         if (g_fsmp.cap > 0 && ::GetModuleHandleW(L"hdtsmp64.dll"))

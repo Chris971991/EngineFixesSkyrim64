@@ -78,9 +78,9 @@ bReplaceImports = true                          # replace imported CRT memory fu
 bFastInflate = false                            # compressed plugin records are decompressed with libdeflate; anything it cannot finish goes to the game's zlib (1.6.1170)
 bFastLZ4 = false                                # archives (BSA) decode with LZ4 1.10 instead of the game's LZ4 (contexts made while on stay LZ4 1.10's) (1.6.1170)
 bDecompressStats = false                        # logs each loading screen's time and the time spent decompressing records and archives
-bFastInflateAB = false                          # with bDecompressStats: alternates the game's zlib and libdeflate per loading screen, for a comparison
-iCbpcThreads = 0                                # CBPC (cbp.dll 1.7.3) worker threads; 0 = as it ships (one per logical CPU, woken every frame)
-iFsmpThreads = 0                                # FSMP (hdtsmp64.dll, the build Dovakarn serves) TBB threads; 0 = as it ships (one per logical CPU)
+bFastInflateAB = false                          # with bDecompressStats: alternates the game's decoders and ours per loading screen (zlib/libdeflate; LZ4 too when bFastLZ4 is on)
+iCbpcThreads = 0                                # CBPC (cbp.dll 1.7.3): ConcRT MaxConcurrency, its worker threads; 0 = as it ships (one per logical CPU, all woken every frame)
+iFsmpThreads = 0                                # FSMP (hdtsmp64.dll, the build Dovakarn serves): TBB concurrency, N-1 workers plus the calling thread, at least 2; 0 = as it ships (TBB's default, the logical CPU count)
 
 [Warnings]
 bTextureLoadFailed = true                       # On exit, pops up a message box telling you one or more textures failed to load and have been logged

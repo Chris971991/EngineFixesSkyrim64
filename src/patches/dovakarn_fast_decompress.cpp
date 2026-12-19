@@ -142,6 +142,10 @@ namespace Patches::DovakarnFastDecompress
             return g_lz4Free.call<std::size_t>(a_ctx);
         }
 
+        // Both libraries' codes go through these, since a code does not say which made it. isError: 1.10's range
+        // covers 1.7.1's -1..-18 and its own later ones. getErrorName only feeds the game's "Decompression error: %s"
+        // log line; for a code from a game-made context two names differ (1.7.1's 4 and 7 are 1.10's
+        // parameter_invalid and blockChecksum_invalid).
         unsigned    Lz4IsError(std::size_t a_code) { return LZ4F_isError(a_code); }
         const char* Lz4ErrorName(std::size_t a_code) { return LZ4F_getErrorName(a_code); }
 
@@ -257,7 +261,7 @@ namespace Patches::DovakarnFastDecompress
                     if (g_ab) {
                         const bool ours = count % 2 == 0;  // 1st: the game's own, 2nd: ours, ...
                         g_fast.store(ours, std::memory_order_relaxed);
-                        g_fastLz4.store(ours && g_lz4Hooked, std::memory_order_relaxed);
+                        g_fastLz4.store(ours && g_lz4Hooked, std::memory_order_relaxed);  // LZ4 only when bFastLZ4 hooked it
                     }
                     fastThisOne = g_fast.load(std::memory_order_relaxed);
                     fastLz4ThisOne = g_fastLz4.load(std::memory_order_relaxed);
@@ -297,17 +301,20 @@ namespace Patches::DovakarnFastDecompress
         g_inflate = reinterpret_cast<InflateFn>(inflate.address());
         g_fast.store(fast, std::memory_order_relaxed);
 
-        auto&      trampoline = SKSE::GetTrampoline();
-        const auto records = CallSite(14032, 0x211, inflate.address());  // the plugin record decompression (TESFile)
-        if (!records) {
-            logger::warn("fast decompression: unexpected code at 14032+0x211, not installed"sv);
-            return;
-        }
-        trampoline.write_call<5>(records, InflateRecords);
+        auto& trampoline = SKSE::GetTrampoline();
 
-        if (fastLz4 || g_ab) {
+        // archives: on their own, whatever happens to the plugin record site below
+        if (fastLz4) {
             g_lz4Hooked = HookLz4();
-            g_fastLz4.store(g_lz4Hooked && fastLz4, std::memory_order_relaxed);
+            g_fastLz4.store(g_lz4Hooked, std::memory_order_relaxed);
+        }
+
+        const auto records = CallSite(14032, 0x211, inflate.address());  // the plugin record decompression (TESFile)
+        if (records) {
+            trampoline.write_call<5>(records, InflateRecords);
+        } else {
+            g_fast.store(false, std::memory_order_relaxed);
+            logger::warn("fast decompression: unexpected code at 14032+0x211, plugin records keep the game's zlib and are not timed"sv);
         }
 
         if (g_stats) {
@@ -331,7 +338,7 @@ namespace Patches::DovakarnFastDecompress
             logger::info("decompression timing on: plugin records, {} other zlib callers, archives{}"sv, hooked, g_ab ? "; A/B per loading screen" : "");
         }
         logger::info("installed Dovakarn fast decompression (plugin records: {}; archives: {})"sv,
-            g_ab ? "the game's zlib and libdeflate on alternate loading screens" : (fast ? "libdeflate" : "the game's zlib"),
+            !records ? "the game's zlib" : (g_ab ? "the game's zlib and libdeflate on alternate loading screens" : (fast ? "libdeflate" : "the game's zlib")),
             g_ab && g_lz4Hooked ? "the game's LZ4 and LZ4 1.10 on alternate loading screens" : (g_fastLz4.load() ? "LZ4 1.10" : "the game's LZ4"));
 #endif
     }
