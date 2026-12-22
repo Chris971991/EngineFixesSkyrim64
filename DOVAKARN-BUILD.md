@@ -52,3 +52,17 @@ measures the cost: nothing measurable on blocks used over and over, about 10 ns 
   minutes). Copying another fork worktree's `buildae\dovakarn\vcpkg_installed` with the same `cmake/ports` and
   configuring with `-DVCPKG_MANIFEST_INSTALL=OFF` skips that (libdeflate v1.25 and LZ4 v1.10.0 then built once from
   source with `/MT`, their CMake files in `share\libdeflate` and `share\lz4`).
+
+## The package guards stopped every game from starting (found and fixed 22/12/2026)
+
+The build of 20/12/2026 (d7bcfa9) ended in an unhandled C++ exception inside `Initialize()`, before the game's own code ran. Cause: the
+stubs in `dovakarn_package_guards.h` jumped and called through `qword[...]`. Xbyak 7.28 refuses a sized operand there and throws
+`ERR_BAD_MEM_SIZE` ("bad mem size") while the first stub is assembled; `ptr[...]`, as in Engine Fixes' other stubs, is accepted. Nothing
+was wrong with the guarded places or their bytes, and the log only stopped after "installed weapon block scaling fix".
+
+- Every operand is `ptr[...]` now, and a guard that cannot be built is named in the log and left out: it no longer ends the game.
+- The five `[Dovakarn]` guard switches are **off by default** until they have been through a game run. On for one PC: a file
+  `Data\SKSE\Plugins\EngineFixesCustom.toml` with `[Dovakarn]` and the switches as `= true` (read once, at the game's start).
+- `test\guards.cmd <unpacked SkyrimSE.exe> <versionlib-1-6-1170-0.bin>` maps the real exe without starting it, installs the guards over
+  it and enters all 25 places with healthy, missing and freed objects: 1,344 checks. `PLANT=1` builds it with the old mistake, and it fails.
+  Run it after any change to that header, before the DLL goes near a game.

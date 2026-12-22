@@ -117,12 +117,12 @@ namespace Fixes::DovakarnPackageGuards
                     test(rcx, rcx);
                     jz(gone);
                     mov(ecx, dword[rcx + 0xD8]);
-                    jmp(qword[rip + back]);
+                    jmp(ptr[rip + back]);
                     L(gone);
                     lock();
                     inc(dword[rip + counter]);
                     mov(ecx, 0xFFFFFFFF);
-                    jmp(qword[rip + back]);
+                    jmp(ptr[rip + back]);
                     L(back);
                     dq(a_back);
                     L(counter);
@@ -161,13 +161,13 @@ namespace Fixes::DovakarnPackageGuards
                     cmp(rax, qword[rip + vhi]);
                     jae(bad);
                     L(resume);
-                    jmp(qword[rip + back]);  // test rcx, rcx follows
+                    jmp(ptr[rip + back]);  // test rcx, rcx follows
                     L(bad);
                     mov(qword[rdi + 0x10], 0);
                     lock();
                     inc(dword[rip + counter]);
                     xor_(ecx, ecx);
-                    jmp(qword[rip + back]);
+                    jmp(ptr[rip + back]);
                     L(back);
                     dq(a_back);
                     L(vlo);
@@ -207,12 +207,12 @@ namespace Fixes::DovakarnPackageGuards
                     jae(bad);
                     mov(edx, 1);
                     mov(rcx, rax);
-                    call(qword[r8]);  // same stack depth as the game's own call: reached by a jump
-                    jmp(qword[rip + back]);
+                    call(ptr[r8]);  // same stack depth as the game's own call: reached by a jump
+                    jmp(ptr[rip + back]);
                     L(bad);
                     lock();
                     inc(dword[rip + counter]);
-                    jmp(qword[rip + back]);
+                    jmp(ptr[rip + back]);
                     L(back);
                     dq(a_back);
                     L(vlo);
@@ -253,7 +253,7 @@ namespace Fixes::DovakarnPackageGuards
                     mov(rcx, qword[rdi + 0x20]);
                     test(rcx, rcx);
                     jz(gone);
-                    call(qword[rip + checkAt]);  // same stack depth as the game's own call
+                    call(ptr[rip + checkAt]);  // same stack depth as the game's own call
                     test(al, al);
                     jz(no);
                     mov(rcx, qword[rdi + 0x20]);
@@ -261,12 +261,12 @@ namespace Fixes::DovakarnPackageGuards
                     jz(gone);
                     cmp(byte[rcx + 0x24], 0);
                     je(no);
-                    jmp(qword[rip + back]);  // rcx = [rdi + 20h], as the game's code after the patch expects
+                    jmp(ptr[rip + back]);  // rcx = [rdi + 20h], as the game's code after the patch expects
                     L(gone);
                     lock();
                     inc(dword[rip + counter]);
                     L(no);
-                    jmp(qword[rip + failAt]);
+                    jmp(ptr[rip + failAt]);
                     L(back);
                     dq(a_back);
                     L(failAt);
@@ -344,7 +344,7 @@ namespace Fixes::DovakarnPackageGuards
                             for (std::uint8_t i = 0; i < a_acc.length; ++i)
                                 db(a_acc.bytes[i]);
                         }
-                        jmp(qword[rip + rest]);
+                        jmp(ptr[rip + rest]);
                         L(null);
                         lock();
                         inc(dword[rip + counter]);
@@ -352,7 +352,7 @@ namespace Fixes::DovakarnPackageGuards
                         ret();
                         Xbyak::Label takenAt;
                         L(taken);
-                        jmp(qword[rip + takenAt]);
+                        jmp(ptr[rip + takenAt]);
                         L(rest);
                         dq(a_entry + a_acc.length);
                         L(takenAt);
@@ -390,12 +390,12 @@ namespace Fixes::DovakarnPackageGuards
                     jz(null);
                     cmp(qword[rcx + 0x1F8], 0);
                     je(zero);
-                    jmp(qword[rip + contAt]);
+                    jmp(ptr[rip + contAt]);
                     L(null);
                     lock();
                     inc(dword[rip + counter]);
                     L(zero);
-                    jmp(qword[rip + zeroAt]);
+                    jmp(ptr[rip + zeroAt]);
                     L(contAt);
                     dq(a_cont);
                     L(zeroAt);
@@ -415,18 +415,21 @@ namespace Fixes::DovakarnPackageGuards
             logger::info("package guards: written for 1.6.1170 only, not installed"sv);
             return;
         }
-        if (Settings::Dovakarn::bNullPackageAfterInterrupt.GetValue())
-            detail::NullPackageAfterInterrupt();
-        if (Settings::Dovakarn::bStalePackageData.GetValue()) {
-            detail::StalePackageData();
-            detail::StalePackageObject();
-        }
-        if (Settings::Dovakarn::bNullPathTarget.GetValue())
-            detail::NullPathTarget();
-        if (Settings::Dovakarn::bPackageAccessorGuards.GetValue())
-            detail::PackageAccessors();
-        if (Settings::Dovakarn::bNullMoveController.GetValue())
-            detail::NullMoveController();
+        // A guard that cannot be built is left out and named in the log; it never stops the game from starting
+        const auto install = [](const REX::TOML::Bool<>& a_switch, std::string_view a_what, auto... a_guards) {
+            if (!a_switch.GetValue())
+                return;
+            try {
+                (a_guards(), ...);
+            } catch (const std::exception& e) {
+                logger::error("package guards: the {} guard could not be built ({}), it is left out"sv, a_what, e.what());
+            }
+        };
+        install(Settings::Dovakarn::bNullPackageAfterInterrupt, "interrupt"sv, detail::NullPackageAfterInterrupt);
+        install(Settings::Dovakarn::bStalePackageData, "freed package"sv, detail::StalePackageData, detail::StalePackageObject);
+        install(Settings::Dovakarn::bNullPathTarget, "path target"sv, detail::NullPathTarget);
+        install(Settings::Dovakarn::bPackageAccessorGuards, "package accessor"sv, detail::PackageAccessors);
+        install(Settings::Dovakarn::bNullMoveController, "movement controller"sv, detail::NullMoveController);
         ::FlushInstructionCache(::GetCurrentProcess(), nullptr, 0);
         std::size_t sites = 0;
         for (const auto& c : detail::g_counters)

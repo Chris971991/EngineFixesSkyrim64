@@ -56,11 +56,11 @@ namespace Settings
     // Dovakarn's own switches (src/fixes/dovakarn_package_guards.h, src/patches/dovakarn_fast_decompress.cpp, src/patches/dovakarn_pool_caps.cpp)
     namespace Dovakarn
     {
-        static REX::TOML::Bool<> bNullPackageAfterInterrupt("Dovakarn", "bNullPackageAfterInterrupt", true);
-        static REX::TOML::Bool<> bStalePackageData("Dovakarn", "bStalePackageData", true);
-        static REX::TOML::Bool<> bNullPathTarget("Dovakarn", "bNullPathTarget", true);
-        static REX::TOML::Bool<> bPackageAccessorGuards("Dovakarn", "bPackageAccessorGuards", true);
-        static REX::TOML::Bool<> bNullMoveController("Dovakarn", "bNullMoveController", true);
+        static REX::TOML::Bool<> bNullPackageAfterInterrupt("Dovakarn", "bNullPackageAfterInterrupt", false);
+        static REX::TOML::Bool<> bStalePackageData("Dovakarn", "bStalePackageData", false);
+        static REX::TOML::Bool<> bNullPathTarget("Dovakarn", "bNullPathTarget", false);
+        static REX::TOML::Bool<> bPackageAccessorGuards("Dovakarn", "bPackageAccessorGuards", false);
+        static REX::TOML::Bool<> bNullMoveController("Dovakarn", "bNullMoveController", false);
         static REX::TOML::Bool<> bFastInflate("Dovakarn", "bFastInflate", false);
         static REX::TOML::Bool<> bFastLZ4("Dovakarn", "bFastLZ4", false);
         static REX::TOML::Bool<> bDecompressStats("Dovakarn", "bDecompressStats", false);
